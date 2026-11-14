@@ -1,0 +1,14 @@
+{
+	"name": "mhba-auction-tracker",
+	"private": true,
+	"description": "Banquet auction tracking plugin for MHBA (mnbeekeepers.com)",
+	"scripts": {
+		"env:start": "wp-env start",
+		"env:stop": "wp-env stop",
+		"env:clean": "wp-env clean all",
+		"wp": "wp-env run cli wp"
+	},
+	"devDependencies": {
+		"@wordpress/env": "^12.1.0"
+	}
+}

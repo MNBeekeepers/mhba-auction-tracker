@@ -1,0 +1,45 @@
+# MHBA Auction Tracker — Claude Code project
+
+A WordPress plugin for tracking the silent/live auction at MHBA's annual banquet (Minnesota Hobby Beekeepers Association, mnbeekeepers.com). Repo: `MNBeekeepers/mhba-auction-tracker` (private). Developed in WSL2 (Debian) at `~/mhba-auction-tracker`.
+
+Q (Quintin Holmberg) is MHBA's Vice President and runs the website. He is a data/analytics consultant, not a career WordPress developer — prefer the simplest safe approach, and explain WordPress-specific choices briefly when making them.
+
+## Target site
+- WordPress core 7.0, PHP 8.4, MariaDB 10.5 (charset **latin1** — watch for mojibake; test non-ASCII names). Redis object cache, WP Rocket + Cloudflare page caching (bidding/live views must not be page-cached).
+- Theme: Beaver Builder child theme (`bb-theme-child`). Membership: s2Member Pro.
+- Hosted on a small Cloudways box (1 GB RAM): keep queries cheap, no long-running PHP, no polling faster than needed.
+- Sibling repo `MNBeekeepers/mhba` (Windows: `C:\Users\quint\Claude\Projects\MHBA`) holds MHBA's other plugins and the site reference docs (`docs/wordpress-site.md`). If member data is needed, use its REST route `/wp-json/mhba/v1/members` rather than copying code or data.
+
+## Local development
+- Local WordPress runs in Docker via **wp-env** (`.wp-env.json`, pinned to WP 7.0 / PHP 8.4). PHP and Composer are **not** installed in WSL — run PHP tooling inside the containers:
+  - `npm run env:start` / `npm run env:stop` — site at http://localhost:8888 (admin/password), tests site at :8889
+  - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container
+  - `npx wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker <cmd>` — run PHPUnit/composer in the tests container
+- The repo root is the plugin directory (`mhba-auction-tracker/`); main file `mhba-auction-tracker.php`.
+
+## Conventions
+- WordPress-native first: custom post types / taxonomies / post meta, REST API, capabilities, nonces, `$wpdb->prepare`. Custom tables only if an ADR justifies it.
+- Block editor: native features (block supports, styles, `block.json`, patterns) over inline CSS hacks.
+- Prefix everything `mhba_auction_` / `MHBA_Auction` / text domain `mhba-auction-tracker`.
+- Escape on output, sanitize on input, check capabilities on every write path.
+- Never number-prefix new folders or files.
+
+## Data sensitivity
+Bidder data (names, emails, phones, paddle numbers, amounts owed/paid) is member PII. Never commit real bidder or member data — fixtures use obviously fake data. `.gitignore` excludes CSV/XLSX exports, zips, logs and `.env`. Before pushing, check staged files for real emails.
+
+## Deploy
+Zip → wp-admin → Plugins → Add New → Upload Plugin → replace → activate, on production. Versioned zip names (`mhba-auction-tracker-x.y.z.zip`); bump the plugin header version and `CHANGELOG.md` together. Take a Cloudways backup before anything non-trivial, and purge both cache layers (WP Rocket + Cloudflare) after deploying. No staging unless a change is genuinely risky.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues on `MNBeekeepers/mhba-auction-tracker` (via `gh`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root, created lazily. See `docs/agents/domain.md`.
