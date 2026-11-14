@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build / deploy artifacts
+build/
+*.zip
+
+# Data exports — bidder/member PII never goes in git
+*.csv
+*.xlsx
+*.xls
+exports/
+
+# Secrets and local config
+.env
+.env.*
+.wp-env.override.json
+
+# Logs and OS cruft
+*.log
+.DS_Store
+Thumbs.db
+
+# Local scratch
+.scratch/
+.phpunit.result.cache
