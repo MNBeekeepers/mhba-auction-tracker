@@ -78,6 +78,44 @@ final class MHBA_Auction_Roles {
 	}
 
 	/**
+	 * The `capabilities` argument for register_post_type(): every primitive
+	 * post capability maps to $cap. With map_meta_cap on, WordPress turns
+	 * per-post checks (edit_post, delete_post, read_post) into these.
+	 *
+	 * @param string $cap Capability required for everything.
+	 * @return array<string, string>
+	 */
+	public static function post_type_caps( string $cap ): array {
+		return array_fill_keys(
+			array(
+				'edit_posts',
+				'edit_others_posts',
+				'edit_private_posts',
+				'edit_published_posts',
+				'publish_posts',
+				'read_private_posts',
+				'delete_posts',
+				'delete_others_posts',
+				'delete_private_posts',
+				'delete_published_posts',
+				'create_posts',
+			),
+			$cap
+		);
+	}
+
+	/**
+	 * The `capabilities` argument for register_taxonomy(): every term
+	 * capability maps to $cap.
+	 *
+	 * @param string $cap Capability required for everything.
+	 * @return array<string, string>
+	 */
+	public static function taxonomy_caps( string $cap ): array {
+		return array_fill_keys( array( 'manage_terms', 'edit_terms', 'delete_terms', 'assign_terms' ), $cap );
+	}
+
+	/**
 	 * Remove the roles and the administrator caps. Only called on uninstall.
 	 * Users who held an auction role are left with no role on this site.
 	 */

@@ -21,9 +21,18 @@ define( 'MHBA_AUCTION_DIR', plugin_dir_path( __FILE__ ) );
 
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-roles.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-installer.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-posts-controller.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-terms-controller.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-admin.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-event.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-donor.php';
 
 register_activation_hook( __FILE__, array( 'MHBA_Auction_Installer', 'install' ) );
 
 // Activation hooks don't fire when a plugin is updated by uploading a new zip,
 // so also check the stored schema version on every load and upgrade if needed.
 add_action( 'plugins_loaded', array( 'MHBA_Auction_Installer', 'maybe_upgrade' ) );
+
+MHBA_Auction_Admin::init();
+MHBA_Auction_Event::init();
+MHBA_Auction_Donor::init();

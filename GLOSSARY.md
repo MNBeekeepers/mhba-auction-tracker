@@ -8,6 +8,10 @@ The live, silent and raffle auction held at MHBA's annual banquet, from donation
 One year's banquet auction. Every Item, Package, Paddle and Sale belongs to exactly one Event.
 _Avoid_: Auction year, campaign
 
+**Current Event**:
+The Event that new Items and Packages go into unless another is chosen. Set by a manager in the auction settings; the first Event created becomes current automatically.
+_Avoid_: Active year, default event
+
 **Donor**:
 A person or business that gives Items to the auction. Donors carry over from one Event to the next.
 _Avoid_: Contributor, sponsor
