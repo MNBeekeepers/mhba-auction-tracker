@@ -46,12 +46,14 @@ final class MHBA_Auction_Installer {
 	/**
 	 * Uninstall: remove roles and options. Deactivation deliberately does none
 	 * of this, so users keep their roles across a deactivate/reactivate.
+	 * Donors, Items and Events are kept: they are the organisation's history.
 	 *
 	 * TODO(R2): drop the custom tables here once create_tables() creates any.
 	 */
 	public static function uninstall(): void {
 		MHBA_Auction_Roles::remove();
 		delete_option( self::DB_VERSION_OPTION );
+		delete_option( MHBA_Auction_Event::CURRENT_OPTION );
 	}
 
 	/**
