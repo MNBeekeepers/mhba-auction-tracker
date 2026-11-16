@@ -10,14 +10,12 @@
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       mhba-auction-tracker
- * Domain Path:       /languages
  *
  * @package MHBA_Auction_Tracker
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'MHBA_AUCTION_VERSION', '0.1.0' );
 define( 'MHBA_AUCTION_FILE', __FILE__ );
 define( 'MHBA_AUCTION_DIR', plugin_dir_path( __FILE__ ) );
 

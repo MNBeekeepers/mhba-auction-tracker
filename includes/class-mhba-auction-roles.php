@@ -11,7 +11,10 @@ defined( 'ABSPATH' ) || exit;
  * Defines the two auction roles and the custom capabilities they carry.
  *
  * Roles are stored in the database (the `wp_user_roles` option), so they are
- * written on install/upgrade rather than on every request.
+ * written on install/upgrade rather than on every request. This class owns the
+ * auction roles' capabilities: every install/upgrade resets them to the
+ * definitions below, removing any capability added by hand (e.g. with a
+ * role-editor plugin).
  */
 final class MHBA_Auction_Roles {
 
@@ -24,48 +27,54 @@ final class MHBA_Auction_Roles {
 	public const ROLE_MANAGER   = 'mhba_auction_manager';
 	public const ROLE_VOLUNTEER = 'mhba_auction_volunteer';
 
+	/** Custom capabilities also granted to administrators. */
+	private const ADMIN_CAPS = array( self::CAP_MANAGE, self::CAP_OPERATE );
+
 	/**
-	 * Role slug => [ display name, capabilities ].
+	 * Role slug => display name and capabilities.
 	 *
-	 * @return array<string, array{0: string, 1: array<string, bool>}>
+	 * @return array<string, array{name: string, caps: string[]}>
 	 */
 	public static function definitions(): array {
 		return array(
 			self::ROLE_MANAGER   => array(
-				'Auction manager',
-				array(
-					'read'           => true,
-					'upload_files'   => true,
-					self::CAP_MANAGE  => true,
-					self::CAP_OPERATE => true,
-				),
+				'name' => 'Auction manager',
+				'caps' => array( 'read', 'upload_files', self::CAP_MANAGE, self::CAP_OPERATE ),
 			),
 			self::ROLE_VOLUNTEER => array(
-				'Auction volunteer',
-				array(
-					'read'            => true,
-					self::CAP_OPERATE => true,
-				),
+				'name' => 'Auction volunteer',
+				'caps' => array( 'read', self::CAP_OPERATE ),
 			),
 		);
 	}
 
 	/**
-	 * Create or refresh the roles and grant the custom caps to administrators.
-	 * Safe to run repeatedly.
+	 * Create the roles, or bring existing ones in line with definitions(), and
+	 * grant the custom caps to administrators. Safe to run repeatedly.
+	 *
+	 * Existing roles are updated in place rather than deleted and re-added, so
+	 * users holding them never lose their caps mid-upgrade.
 	 */
 	public static function add(): void {
-		foreach ( self::definitions() as $slug => list( $name, $caps ) ) {
-			// add_role() is a no-op if the role exists, so remove first to refresh caps.
-			remove_role( $slug );
-			add_role( $slug, $name, $caps );
+		foreach ( self::definitions() as $slug => $definition ) {
+			$role = get_role( $slug );
+
+			if ( ! $role ) {
+				add_role( $slug, $definition['name'], array_fill_keys( $definition['caps'], true ) );
+				continue;
+			}
+
+			foreach ( array_diff( array_keys( $role->capabilities ), $definition['caps'] ) as $extra ) {
+				$role->remove_cap( $extra );
+			}
+			foreach ( $definition['caps'] as $cap ) {
+				if ( empty( $role->capabilities[ $cap ] ) ) {
+					$role->add_cap( $cap );
+				}
+			}
 		}
 
-		$admin = get_role( 'administrator' );
-		if ( $admin ) {
-			$admin->add_cap( self::CAP_MANAGE );
-			$admin->add_cap( self::CAP_OPERATE );
-		}
+		self::set_admin_caps( true );
 	}
 
 	/**
@@ -77,10 +86,22 @@ final class MHBA_Auction_Roles {
 			remove_role( $slug );
 		}
 
+		self::set_admin_caps( false );
+	}
+
+	/**
+	 * Grant or revoke the custom caps on the administrator role.
+	 *
+	 * @param bool $grant True to grant, false to revoke.
+	 */
+	private static function set_admin_caps( bool $grant ): void {
 		$admin = get_role( 'administrator' );
-		if ( $admin ) {
-			$admin->remove_cap( self::CAP_MANAGE );
-			$admin->remove_cap( self::CAP_OPERATE );
+		if ( ! $admin ) {
+			return;
+		}
+
+		foreach ( self::ADMIN_CAPS as $cap ) {
+			$grant ? $admin->add_cap( $cap ) : $admin->remove_cap( $cap );
 		}
 	}
 }

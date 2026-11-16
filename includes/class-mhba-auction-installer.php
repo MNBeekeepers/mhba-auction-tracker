@@ -28,12 +28,14 @@ final class MHBA_Auction_Installer {
 	public static function install(): void {
 		MHBA_Auction_Roles::add();
 		self::create_tables();
-		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, false );
+		// Autoloaded: maybe_upgrade() reads it on every request, and autoloaded
+		// options come from one bulk query instead of a query each.
+		update_option( self::DB_VERSION_OPTION, self::DB_VERSION, true );
 	}
 
 	/**
 	 * Run install() when the stored schema version is older than the code's.
-	 * Called on every load, so it costs a single (autoloaded/cached) option read.
+	 * Called on every load; the option is autoloaded, so this adds no query.
 	 */
 	public static function maybe_upgrade(): void {
 		if ( (int) get_option( self::DB_VERSION_OPTION, 0 ) < self::DB_VERSION ) {
@@ -42,8 +44,10 @@ final class MHBA_Auction_Installer {
 	}
 
 	/**
-	 * Uninstall: remove roles, tables and options. Deactivation deliberately
-	 * does none of this, so users keep their roles across a deactivate/reactivate.
+	 * Uninstall: remove roles and options. Deactivation deliberately does none
+	 * of this, so users keep their roles across a deactivate/reactivate.
+	 *
+	 * TODO(R2): drop the custom tables here once create_tables() creates any.
 	 */
 	public static function uninstall(): void {
 		MHBA_Auction_Roles::remove();
