@@ -1,0 +1,69 @@
+# MHBA Banquet Auction
+
+The live, silent and raffle auction held at MHBA's annual banquet, from donation intake through checkout and donor thank-yous.
+
+## Catalogue
+
+**Event**:
+One year's banquet auction. Every Item, Package, Paddle and Sale belongs to exactly one Event.
+_Avoid_: Auction year, campaign
+
+**Donor**:
+A person or business that gives Items to the auction. Donors carry over from one Event to the next.
+_Avoid_: Contributor, sponsor
+
+**Item**:
+One donated thing, or a set of identical things, catalogued with its Donor, a quantity and an estimated value for the whole quantity. A Donor's gift of different things is several Items. Each Item is either Pledged (promised) or Received (in hand).
+_Avoid_: Lot, donation, prize
+
+**Donor contact**:
+The relationship with one Donor for one Event: who on the committee owns it, and when the Donor was asked, pledged, delivered and was thanked.
+_Avoid_: Thank-you, solicitation, outreach
+
+**Package**:
+The unit put up for sale. It holds one or more Items, and every Item is in exactly one Package. A standalone Item is a Package of one. Only a Package holding a single Item with quantity above one can be sold in parts; any other Package sells whole.
+_Avoid_: Lot, bundle, basket
+
+**Intake lock**:
+The point after which no new Items or Packages can be added to an Event.
+_Avoid_: Cutoff, freeze
+
+**Sale method**:
+How a Package is offered: Live, Silent or Raffle.
+_Avoid_: Auction type, category
+
+## Event night
+
+**Paddle**:
+A number issued to one attendee for one Event, carrying that attendee's name and contact details. It is the key used to record Sales and to check out. Numbers restart each Event.
+_Avoid_: Bidder, bidder number, bid card
+
+**Walk-in**:
+An attendee with no pre-assigned Paddle, issued one at the door.
+_Avoid_: Guest, unregistered bidder
+
+**Sale**:
+One winning result recorded against a Package: a Paddle, a number of units, and the total amount owed for that line. A Package can have many Sales.
+_Avoid_: Bid, win, purchase
+
+**Void**:
+Cancelling a Sale that was recorded in error. A voided Sale is kept for the record but no longer counts toward any Balance.
+_Avoid_: Delete, reverse
+
+**Raffle result**:
+The outcome of drawing a Raffle Package: the winner and, optionally, the ticket money it raised. It is never owed at checkout.
+_Avoid_: Raffle sale
+
+**Unsold**:
+A Package with units left over when the Event is closed.
+_Avoid_: Passed, no-sale
+
+## Checkout
+
+**Balance**:
+What a Paddle still owes: its Sales minus the Payments applied to it. A negative Balance is a credit owed back to the attendee.
+_Avoid_: Bill, invoice, tab
+
+**Payment**:
+Money received at or after checkout, by cash, check or card, covering one or more Paddles.
+_Avoid_: Transaction, settlement
