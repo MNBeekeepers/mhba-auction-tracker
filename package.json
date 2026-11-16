@@ -6,7 +6,10 @@
 		"env:start": "wp-env start",
 		"env:stop": "wp-env stop",
 		"env:clean": "wp-env clean all",
-		"wp": "wp-env run cli wp"
+		"wp": "wp-env run cli wp",
+		"composer": "wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker composer",
+		"test": "wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker vendor/bin/phpunit",
+		"build:zip": "bash bin/build-zip.sh"
 	},
 	"devDependencies": {
 		"@wordpress/env": "^12.1.0"

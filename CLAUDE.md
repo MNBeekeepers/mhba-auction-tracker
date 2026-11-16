@@ -15,6 +15,9 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
   - `npm run env:start` / `npm run env:stop` — site at http://localhost:8888 (admin/password), tests site at :8889
   - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container
   - `npx wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker <cmd>` — run PHPUnit/composer in the tests container
+  - `npm run composer -- install` — install dev dependencies (once, and after `composer.json` changes)
+  - `npm test` — PHPUnit in the tests container (`npm test -- --filter <name>` for one test)
+  - `npm run build:zip` — `build/mhba-auction-tracker-<version>.zip` from committed files at HEAD; `.gitattributes` `export-ignore` decides what's left out
 - The repo root is the plugin directory (`mhba-auction-tracker/`); main file `mhba-auction-tracker.php`.
 
 ## Conventions
