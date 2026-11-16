@@ -90,11 +90,31 @@ class Test_MHBA_Auction_Installer extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'edit_posts', get_role( 'mhba_auction_volunteer' )->capabilities );
 	}
 
-	public function test_deactivation_keeps_roles(): void {
+	public function test_install_keeps_existing_role_assignments(): void {
+		MHBA_Auction_Installer::install();
+		$manager = self::factory()->user->create( array( 'role' => 'mhba_auction_manager' ) );
+
 		MHBA_Auction_Installer::install();
 
-		deactivate_plugins( plugin_basename( MHBA_AUCTION_FILE ), true );
+		$this->assertTrue( user_can( get_userdata( $manager ), 'mhba_auction_manage' ) );
+	}
 
+	public function test_schema_version_option_is_autoloaded(): void {
+		MHBA_Auction_Installer::install();
+
+		$this->assertArrayHasKey( 'mhba_auction_db_version', wp_load_alloptions() );
+	}
+
+	public function test_deactivation_keeps_roles(): void {
+		MHBA_Auction_Installer::install();
+		// The test bootstrap loads the plugin as a must-use plugin, so mark it
+		// active first or deactivate_plugins() would have nothing to do.
+		$plugin = plugin_basename( MHBA_AUCTION_FILE );
+		update_option( 'active_plugins', array( $plugin ) );
+
+		deactivate_plugins( $plugin );
+
+		$this->assertNotContains( $plugin, get_option( 'active_plugins' ), 'Deactivation did not run.' );
 		$this->assertNotNull( get_role( 'mhba_auction_manager' ) );
 		$this->assertNotNull( get_role( 'mhba_auction_volunteer' ) );
 	}
