@@ -47,4 +47,11 @@ class Test_MHBA_Auction_Roles extends WP_UnitTestCase {
 		$this->assertTrue( user_can( $volunteer, 'mhba_auction_run_event' ) );
 		$this->assertFalse( user_can( $volunteer, 'mhba_auction_manage' ) );
 	}
+
+	public function test_administrators_have_both_auction_capabilities() {
+		$administrator = $this->user_with_role( 'administrator' );
+
+		$this->assertTrue( user_can( $administrator, 'mhba_auction_manage' ) );
+		$this->assertTrue( user_can( $administrator, 'mhba_auction_run_event' ) );
+	}
 }
