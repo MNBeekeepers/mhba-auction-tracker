@@ -110,18 +110,43 @@ class MHBA_Auction_Donors {
 	}
 
 	/**
-	 * Each contact detail's meta key and how it's sanitised.
+	 * Each contact detail, by meta key: its label, the edit screen's input
+	 * type, and how it's sanitised. The one place to add a detail.
 	 *
-	 * @return array<string, callable>
+	 * @return array<string, array{label: string, input: string, sanitize: callable}>
 	 */
 	public static function fields(): array {
 		return array(
-			self::ORGANISATION   => 'sanitize_text_field',
-			self::CONTACT_PERSON => 'sanitize_text_field',
-			self::EMAIL          => 'sanitize_email',
-			self::PHONE          => 'sanitize_text_field',
-			self::ADDRESS        => 'sanitize_textarea_field',
-			self::NOTES          => 'sanitize_textarea_field',
+			self::ORGANISATION   => array(
+				'label'    => __( 'Organisation', 'mhba-auction-tracker' ),
+				'input'    => 'text',
+				'sanitize' => 'sanitize_text_field',
+			),
+			self::CONTACT_PERSON => array(
+				'label'    => __( 'Contact person', 'mhba-auction-tracker' ),
+				'input'    => 'text',
+				'sanitize' => 'sanitize_text_field',
+			),
+			self::EMAIL          => array(
+				'label'    => __( 'Email', 'mhba-auction-tracker' ),
+				'input'    => 'email',
+				'sanitize' => 'sanitize_email',
+			),
+			self::PHONE          => array(
+				'label'    => __( 'Phone', 'mhba-auction-tracker' ),
+				'input'    => 'tel',
+				'sanitize' => 'sanitize_text_field',
+			),
+			self::ADDRESS        => array(
+				'label'    => __( 'Address', 'mhba-auction-tracker' ),
+				'input'    => 'textarea',
+				'sanitize' => 'sanitize_textarea_field',
+			),
+			self::NOTES          => array(
+				'label'    => __( 'Notes', 'mhba-auction-tracker' ),
+				'input'    => 'textarea',
+				'sanitize' => 'sanitize_textarea_field',
+			),
 		);
 	}
 
@@ -142,8 +167,6 @@ class MHBA_Auction_Donors {
 					'not_found'          => __( 'No Donors found.', 'mhba-auction-tracker' ),
 					'not_found_in_trash' => __( 'No Donors found in Trash.', 'mhba-auction-tracker' ),
 					'all_items'          => __( 'Donors', 'mhba-auction-tracker' ),
-					'item_updated'       => __( 'Donor updated.', 'mhba-auction-tracker' ),
-					'item_published'     => __( 'Donor saved.', 'mhba-auction-tracker' ),
 				),
 				'public'       => false,
 				'show_ui'      => true,
@@ -170,7 +193,7 @@ class MHBA_Auction_Donors {
 			)
 		);
 
-		foreach ( self::fields() as $key => $sanitize ) {
+		foreach ( self::fields() as $key => $field ) {
 			register_post_meta(
 				self::POST_TYPE,
 				$key,
@@ -178,7 +201,7 @@ class MHBA_Auction_Donors {
 					'type'              => 'string',
 					'single'            => true,
 					'default'           => '',
-					'sanitize_callback' => $sanitize,
+					'sanitize_callback' => $field['sanitize'],
 					'auth_callback'     => static fn () => current_user_can( $manage ),
 					'show_in_rest'      => true,
 				)

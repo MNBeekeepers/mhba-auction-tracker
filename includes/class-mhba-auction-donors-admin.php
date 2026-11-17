@@ -67,26 +67,12 @@ class MHBA_Auction_Donors_Admin {
 		);
 	}
 
-	/**
-	 * Each contact detail's label and input type.
-	 *
-	 * @return array<string, array{0: string, 1: string}>
-	 */
-	private static function form_fields(): array {
-		return array(
-			MHBA_Auction_Donors::ORGANISATION   => array( __( 'Organisation', 'mhba-auction-tracker' ), 'text' ),
-			MHBA_Auction_Donors::CONTACT_PERSON => array( __( 'Contact person', 'mhba-auction-tracker' ), 'text' ),
-			MHBA_Auction_Donors::EMAIL          => array( __( 'Email', 'mhba-auction-tracker' ), 'email' ),
-			MHBA_Auction_Donors::PHONE          => array( __( 'Phone', 'mhba-auction-tracker' ), 'tel' ),
-			MHBA_Auction_Donors::ADDRESS        => array( __( 'Address', 'mhba-auction-tracker' ), 'textarea' ),
-			MHBA_Auction_Donors::NOTES          => array( __( 'Notes', 'mhba-auction-tracker' ), 'textarea' ),
-		);
-	}
-
 	public static function render_meta_box( WP_Post $post ): void {
 		wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );
 		echo '<table class="form-table" role="presentation"><tbody>';
-		foreach ( self::form_fields() as $key => list( $label, $type ) ) {
+		foreach ( MHBA_Auction_Donors::fields() as $key => $field ) {
+			$type  = $field['input'];
+			$label = $field['label'];
 			$value = (string) get_post_meta( $post->ID, $key, true );
 			echo '<tr><th scope="row"><label for="' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label></th><td>';
 			if ( 'textarea' === $type ) {
@@ -118,7 +104,7 @@ class MHBA_Auction_Donors_Admin {
 			return;
 		}
 
-		foreach ( MHBA_Auction_Donors::fields() as $key => $sanitize ) {
+		foreach ( MHBA_Auction_Donors::fields() as $key => $field ) {
 			if ( ! isset( $_POST[ $key ] ) ) {
 				continue;
 			}
@@ -127,7 +113,7 @@ class MHBA_Auction_Donors_Admin {
 				add_filter( 'redirect_post_location', array( __CLASS__, 'flag_invalid_email' ) );
 				continue;
 			}
-			update_post_meta( $post_id, $key, call_user_func( $sanitize, $raw ) );
+			update_post_meta( $post_id, $key, call_user_func( $field['sanitize'], $raw ) );
 		}
 	}
 
@@ -172,14 +158,15 @@ class MHBA_Auction_Donors_Admin {
 	 * @return array<string, string>
 	 */
 	public static function columns( array $columns ): array {
-		return array(
-			'cb'                                => $columns['cb'] ?? '<input type="checkbox" />',
-			'title'                             => __( 'Name', 'mhba-auction-tracker' ),
-			MHBA_Auction_Donors::ORGANISATION   => __( 'Organisation', 'mhba-auction-tracker' ),
-			MHBA_Auction_Donors::CONTACT_PERSON => __( 'Contact person', 'mhba-auction-tracker' ),
-			MHBA_Auction_Donors::EMAIL          => __( 'Email', 'mhba-auction-tracker' ),
-			MHBA_Auction_Donors::PHONE          => __( 'Phone', 'mhba-auction-tracker' ),
+		$fields = MHBA_Auction_Donors::fields();
+		$listed = array(
+			'cb'    => $columns['cb'] ?? '<input type="checkbox" />',
+			'title' => __( 'Name', 'mhba-auction-tracker' ),
 		);
+		foreach ( array( MHBA_Auction_Donors::ORGANISATION, MHBA_Auction_Donors::CONTACT_PERSON, MHBA_Auction_Donors::EMAIL, MHBA_Auction_Donors::PHONE ) as $key ) {
+			$listed[ $key ] = $fields[ $key ]['label'];
+		}
+		return $listed;
 	}
 
 	/**
