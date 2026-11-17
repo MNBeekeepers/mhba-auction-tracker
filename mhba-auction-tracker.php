@@ -24,6 +24,7 @@ require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-roles.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-events.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-events-controller.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-donors.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-donors-controller.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-settings.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-admin.php';
 
