@@ -8,7 +8,7 @@
 class Test_MHBA_Auction_Events extends WP_UnitTestCase {
 
 	private function create_event( string $name ): int {
-		$term = wp_insert_term( $name, 'mhba_auction_event' );
+		$term = wp_insert_term( $name, MHBA_Auction_Events::TAXONOMY );
 		$this->assertNotWPError( $term );
 		return (int) $term['term_id'];
 	}
@@ -18,6 +18,7 @@ class Test_MHBA_Auction_Events extends WP_UnitTestCase {
 
 		$event_id = $this->create_event( '2027' );
 
+		$this->assertInstanceOf( WP_Term::class, MHBA_Auction_Events::current() );
 		$this->assertSame( $event_id, MHBA_Auction_Events::current()->term_id );
 	}
 
@@ -31,7 +32,7 @@ class Test_MHBA_Auction_Events extends WP_UnitTestCase {
 
 	public function test_after_deleting_current_event_next_event_created_becomes_current() {
 		$first = $this->create_event( '2027' );
-		wp_delete_term( $first, 'mhba_auction_event' );
+		wp_delete_term( $first, MHBA_Auction_Events::TAXONOMY );
 
 		$this->assertNull( MHBA_Auction_Events::current() );
 

@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 class MHBA_Auction_Capabilities {
 
-	/** Manage the catalogue: Events, Donors, Items, Packages. */
+	/** Manage the auction catalogue (so far, Events). */
 	const MANAGE = 'mhba_auction_manage';
 
 	public static function init(): void {
