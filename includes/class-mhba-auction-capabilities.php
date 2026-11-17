@@ -30,7 +30,8 @@ class MHBA_Auction_Capabilities {
 	 */
 	public static function grant_to_administrators( array $allcaps ): array {
 		if ( ! empty( $allcaps['manage_options'] ) ) {
-			$allcaps[ self::MANAGE ] = true;
+			$allcaps[ self::MANAGE ]    = true;
+			$allcaps[ self::RUN_EVENT ] = true;
 		}
 		return $allcaps;
 	}
