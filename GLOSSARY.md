@@ -2,6 +2,16 @@
 
 The live, silent and raffle auction held at MHBA's annual banquet, from donation intake through checkout and donor thank-yous.
 
+## People
+
+**Auction manager**:
+A committee member who runs the catalogue, imports, intake lock, Close Event and reports, and can also do everything an Auction volunteer does.
+_Avoid_: Admin, auction lead (Jessica's job title, not a role)
+
+**Auction volunteer**:
+A helper on event night who records Sales, issues Walk-in Paddles and takes Payments. Can't see or change the catalogue.
+_Avoid_: Staff, helper, clerk
+
 ## Catalogue
 
 **Event**:
