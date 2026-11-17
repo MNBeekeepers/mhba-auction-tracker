@@ -1,0 +1,28 @@
+<?php
+/**
+ * Plugin Name:       MHBA Auction Tracker
+ * Plugin URI:        https://mnbeekeepers.com
+ * Description:       Catalogue and run the silent/live auction at the MHBA annual banquet.
+ * Version:           0.1.0
+ * Requires at least: 7.0
+ * Requires PHP:      8.4
+ * Author:            Minnesota Hobby Beekeepers Association
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       mhba-auction-tracker
+ *
+ * @package MHBA_Auction_Tracker
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'MHBA_AUCTION_DIR', plugin_dir_path( __FILE__ ) );
+
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-capabilities.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-events.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-events-controller.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-admin.php';
+
+MHBA_Auction_Capabilities::init();
+MHBA_Auction_Events::init();
+MHBA_Auction_Admin::init();
