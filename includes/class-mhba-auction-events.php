@@ -18,6 +18,7 @@ class MHBA_Auction_Events {
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'created_' . self::TAXONOMY, array( __CLASS__, 'make_first_event_current' ) );
+		add_action( 'delete_' . self::TAXONOMY, array( __CLASS__, 'forget_deleted_current_event' ) );
 	}
 
 	public static function register(): void {
@@ -48,7 +49,7 @@ class MHBA_Auction_Events {
 	 * The Current Event, or null if there is none (no Event yet, or it was deleted).
 	 */
 	public static function current(): ?WP_Term {
-		$term_id = (int) get_option( self::CURRENT_OPTION, 0 );
+		$term_id = self::current_id();
 		if ( ! $term_id ) {
 			return null;
 		}
@@ -57,11 +58,37 @@ class MHBA_Auction_Events {
 	}
 
 	/**
+	 * The stored Current Event term ID, 0 if none. Unlike current(), it isn't
+	 * checked against the Events that exist.
+	 */
+	public static function current_id(): int {
+		return (int) get_option( self::CURRENT_OPTION, 0 );
+	}
+
+	/**
+	 * Whether a term ID is an existing Event.
+	 */
+	public static function is_event( int $term_id ): bool {
+		return $term_id > 0 && get_term( $term_id, self::TAXONOMY ) instanceof WP_Term;
+	}
+
+	/**
 	 * The first Event created becomes the Current Event automatically.
 	 */
 	public static function make_first_event_current( int $term_id ): void {
 		if ( null === self::current() ) {
 			update_option( self::CURRENT_OPTION, $term_id );
+		}
+	}
+
+	/**
+	 * Deleting the Current Event clears the setting rather than picking
+	 * another Event, so nothing lands in the wrong year unnoticed. A manager
+	 * chooses the new one, or the next Event created becomes current.
+	 */
+	public static function forget_deleted_current_event( int $term_id ): void {
+		if ( self::current_id() === $term_id ) {
+			delete_option( self::CURRENT_OPTION );
 		}
 	}
 }
