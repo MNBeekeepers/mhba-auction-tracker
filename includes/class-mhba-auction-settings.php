@@ -19,6 +19,9 @@ class MHBA_Auction_Settings {
 	/** Admin page slug (admin.php?page=…). */
 	const PAGE = 'mhba-auction-settings';
 
+	/** Settings error code for a value that isn't an existing Event. */
+	const INVALID_EVENT_ERROR = 'mhba_auction_invalid_event';
+
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		// options.php requires manage_options unless the option page says otherwise.
@@ -45,20 +48,35 @@ class MHBA_Auction_Settings {
 	 * Accept only the ID of an existing Event; anything else keeps the
 	 * Current Event as it was.
 	 *
+	 * Runs on every update_option() of the setting, not just saves from the
+	 * screen (make_first_event_current() included), and twice when the option
+	 * doesn't exist yet (update_option() falls through to add_option()).
+	 *
 	 * @param mixed $value The submitted value.
 	 */
 	public static function sanitize_current_event( $value ): int {
 		$term_id = is_numeric( $value ) ? (int) $value : 0;
-		if ( $term_id > 0 && get_term( $term_id, MHBA_Auction_Events::TAXONOMY ) instanceof WP_Term ) {
+		if ( MHBA_Auction_Events::is_event( $term_id ) ) {
 			return $term_id;
 		}
 
-		add_settings_error(
-			MHBA_Auction_Events::CURRENT_OPTION,
-			'mhba_auction_invalid_event',
-			__( 'Please choose one of the Events.', 'mhba-auction-tracker' )
-		);
-		return (int) get_option( MHBA_Auction_Events::CURRENT_OPTION, 0 );
+		if ( ! self::has_invalid_event_error() ) {
+			add_settings_error(
+				MHBA_Auction_Events::CURRENT_OPTION,
+				self::INVALID_EVENT_ERROR,
+				__( 'Please choose one of the Events.', 'mhba-auction-tracker' )
+			);
+		}
+		return MHBA_Auction_Events::current_id();
+	}
+
+	private static function has_invalid_event_error(): bool {
+		foreach ( get_settings_errors( MHBA_Auction_Events::CURRENT_OPTION ) as $error ) {
+			if ( self::INVALID_EVENT_ERROR === $error['code'] ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static function render_page(): void {
@@ -87,7 +105,7 @@ class MHBA_Auction_Settings {
 					printf(
 						/* translators: %s: link to the Events screen */
 						esc_html__( 'There are no Events yet. %s first.', 'mhba-auction-tracker' ),
-						'<a href="' . esc_url( admin_url( 'edit-tags.php?taxonomy=' . MHBA_Auction_Events::TAXONOMY ) ) . '">' . esc_html__( 'Add an Event', 'mhba-auction-tracker' ) . '</a>'
+						'<a href="' . esc_url( admin_url( MHBA_Auction_Admin::events_url() ) ) . '">' . esc_html__( 'Add an Event', 'mhba-auction-tracker' ) . '</a>'
 					);
 					?>
 				</p>

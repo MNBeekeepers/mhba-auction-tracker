@@ -48,4 +48,15 @@ class Test_MHBA_Auction_Settings extends WP_UnitTestCase {
 			'a category term' => array( 'category' ),
 		);
 	}
+
+	public function test_saving_a_non_event_with_no_current_event_reports_the_error_once() {
+		$this->create_event( '2027' );
+		delete_option( MHBA_Auction_Events::CURRENT_OPTION );
+		$GLOBALS['wp_settings_errors'] = array();
+
+		update_option( MHBA_Auction_Events::CURRENT_OPTION, '' );
+
+		$this->assertCount( 1, get_settings_errors( MHBA_Auction_Events::CURRENT_OPTION ) );
+		$this->assertNull( MHBA_Auction_Events::current() );
+	}
 }
