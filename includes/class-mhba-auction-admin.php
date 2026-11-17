@@ -2,9 +2,10 @@
 /**
  * The Auction admin menu.
  *
- * Events use WordPress's own term screen (edit-tags.php); the menu just links
- * to it, keeps Auction → Events highlighted while it's open, and adds a
- * column marking the Current Event. Auction → Settings is MHBA_Auction_Settings.
+ * Events use WordPress's own term screen (edit-tags.php) and Donors its own
+ * post screens (edit.php, post.php); the menu just links to them, keeps the
+ * right entry highlighted while they're open, and adds a column marking the
+ * Current Event. Auction → Settings is MHBA_Auction_Settings.
  *
  * @package MHBA_Auction_Tracker
  */
@@ -27,6 +28,7 @@ class MHBA_Auction_Admin {
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
 		add_filter( 'parent_file', array( __CLASS__, 'highlight_menu' ) );
+		add_filter( 'submenu_file', array( __CLASS__, 'highlight_donors' ) );
 		add_filter( 'manage_edit-' . MHBA_Auction_Events::TAXONOMY . '_columns', array( __CLASS__, 'add_current_column' ) );
 		add_filter( 'manage_' . MHBA_Auction_Events::TAXONOMY . '_custom_column', array( __CLASS__, 'render_current_column' ), 10, 3 );
 	}
@@ -34,6 +36,15 @@ class MHBA_Auction_Admin {
 	/** The Events screen, relative to wp-admin. */
 	public static function events_url(): string {
 		return 'edit-tags.php?taxonomy=' . MHBA_Auction_Events::TAXONOMY;
+	}
+
+	/**
+	 * The Donor list, relative to wp-admin. The Donor post type isn't put in
+	 * the menu by core (show_in_menu is false), because core would append it
+	 * after Settings; it's added here, between Events and Settings.
+	 */
+	public static function donors_url(): string {
+		return 'edit.php?post_type=' . MHBA_Auction_Donors::POST_TYPE;
 	}
 
 	public static function register_menu(): void {
@@ -55,6 +66,13 @@ class MHBA_Auction_Admin {
 		);
 		add_submenu_page(
 			self::MENU,
+			__( 'Donors', 'mhba-auction-tracker' ),
+			__( 'Donors', 'mhba-auction-tracker' ),
+			MHBA_Auction_Capabilities::MANAGE,
+			self::donors_url()
+		);
+		add_submenu_page(
+			self::MENU,
 			__( 'Auction Settings', 'mhba-auction-tracker' ),
 			__( 'Settings', 'mhba-auction-tracker' ),
 			MHBA_Auction_Capabilities::MANAGE,
@@ -72,10 +90,24 @@ class MHBA_Auction_Admin {
 	 */
 	public static function highlight_menu( $parent_file ) {
 		$screen = get_current_screen();
-		if ( $screen && MHBA_Auction_Events::TAXONOMY === $screen->taxonomy ) {
+		if ( $screen && ( MHBA_Auction_Events::TAXONOMY === $screen->taxonomy || MHBA_Auction_Donors::POST_TYPE === $screen->post_type ) ) {
 			return self::MENU;
 		}
 		return $parent_file;
+	}
+
+	/**
+	 * Keep Auction → Donors highlighted while adding or editing a Donor.
+	 *
+	 * @param string|null $submenu_file Core can pass null, so it isn't type-hinted.
+	 * @return string|null
+	 */
+	public static function highlight_donors( $submenu_file ) {
+		$screen = get_current_screen();
+		if ( $screen && MHBA_Auction_Donors::POST_TYPE === $screen->post_type ) {
+			return self::donors_url();
+		}
+		return $submenu_file;
 	}
 
 	/**
