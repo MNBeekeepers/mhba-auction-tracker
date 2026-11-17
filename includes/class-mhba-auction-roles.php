@@ -2,8 +2,10 @@
 /**
  * The Auction manager and Auction volunteer roles.
  *
- * Roles live in the database (wp_options), so they're created when the plugin
- * is activated rather than on every page load, kept when it's deactivated,
+ * Roles live in the database (wp_options), so they're installed once rather
+ * than on every page load: on activation, or on the first admin page after the
+ * plugin is replaced in place (upload → replace keeps it active, so the
+ * activation hook doesn't run). They're kept when the plugin is deactivated,
  * and removed by uninstall.php when it's deleted.
  *
  * @package MHBA_Auction_Tracker
@@ -16,8 +18,21 @@ class MHBA_Auction_Roles {
 	const MANAGER   = 'mhba_auction_manager';
 	const VOLUNTEER = 'mhba_auction_volunteer';
 
+	/** Bump whenever a role's capabilities change, so sites pick it up. */
+	const VERSION = 1;
+
+	/** Option recording which VERSION of the roles this site has installed. */
+	const VERSION_OPTION = 'mhba_auction_roles_version';
+
 	public static function init( string $plugin_file ): void {
 		register_activation_hook( $plugin_file, array( __CLASS__, 'install' ) );
+		add_action( 'admin_init', array( __CLASS__, 'install_if_out_of_date' ) );
+	}
+
+	public static function install_if_out_of_date(): void {
+		if ( self::VERSION !== (int) get_option( self::VERSION_OPTION, 0 ) ) {
+			self::install();
+		}
 	}
 
 	/**
@@ -27,23 +42,16 @@ class MHBA_Auction_Roles {
 	 * WordPress stores it on the user by name, not by definition.
 	 */
 	public static function install(): void {
-		self::reset_role(
-			self::MANAGER,
-			__( 'Auction manager', 'mhba-auction-tracker' ),
-			array(
-				'read'                               => true,
-				MHBA_Auction_Capabilities::MANAGE    => true,
-				MHBA_Auction_Capabilities::RUN_EVENT => true,
-			)
+		$volunteer_caps = array(
+			'read'                               => true,
+			MHBA_Auction_Capabilities::RUN_EVENT => true,
 		);
-		self::reset_role(
-			self::VOLUNTEER,
-			__( 'Auction volunteer', 'mhba-auction-tracker' ),
-			array(
-				'read'                               => true,
-				MHBA_Auction_Capabilities::RUN_EVENT => true,
-			)
-		);
+		// A manager can do everything a volunteer can, plus the catalogue.
+		$manager_caps = $volunteer_caps + array( MHBA_Auction_Capabilities::MANAGE => true );
+
+		self::reset_role( self::MANAGER, __( 'Auction manager', 'mhba-auction-tracker' ), $manager_caps );
+		self::reset_role( self::VOLUNTEER, __( 'Auction volunteer', 'mhba-auction-tracker' ), $volunteer_caps );
+		update_option( self::VERSION_OPTION, self::VERSION );
 	}
 
 	/**
@@ -61,5 +69,6 @@ class MHBA_Auction_Roles {
 	public static function uninstall(): void {
 		remove_role( self::MANAGER );
 		remove_role( self::VOLUNTEER );
+		delete_option( self::VERSION_OPTION );
 	}
 }
