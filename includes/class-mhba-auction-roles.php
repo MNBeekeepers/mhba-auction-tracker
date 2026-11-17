@@ -39,4 +39,13 @@ class MHBA_Auction_Roles {
 			)
 		);
 	}
+
+	/**
+	 * Remove both roles. Users who had one are left with no role; their
+	 * auction capabilities go with it.
+	 */
+	public static function uninstall(): void {
+		remove_role( self::MANAGER );
+		remove_role( self::VOLUNTEER );
+	}
 }

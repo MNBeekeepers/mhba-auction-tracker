@@ -54,4 +54,27 @@ class Test_MHBA_Auction_Roles extends WP_UnitTestCase {
 		$this->assertTrue( user_can( $administrator, 'mhba_auction_manage' ) );
 		$this->assertTrue( user_can( $administrator, 'mhba_auction_run_event' ) );
 	}
+
+	public function test_deactivating_keeps_the_roles() {
+		$this->activate_plugin();
+
+		do_action( 'deactivate_' . plugin_basename( MHBA_AUCTION_FILE ) );
+
+		$this->assertInstanceOf( WP_Role::class, get_role( self::MANAGER ) );
+		$this->assertInstanceOf( WP_Role::class, get_role( self::VOLUNTEER ) );
+	}
+
+	public function test_deleting_the_plugin_removes_the_roles_and_their_capabilities() {
+		$this->activate_plugin();
+		$manager = $this->user_with_role( self::MANAGER );
+
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', plugin_basename( MHBA_AUCTION_FILE ) );
+		}
+		include dirname( MHBA_AUCTION_FILE ) . '/uninstall.php';
+
+		$this->assertNull( get_role( self::MANAGER ) );
+		$this->assertNull( get_role( self::VOLUNTEER ) );
+		$this->assertFalse( user_can( get_userdata( $manager->ID ), 'mhba_auction_manage' ) );
+	}
 }
