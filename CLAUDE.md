@@ -15,9 +15,6 @@ Q (Quintin Holmberg) is MHBA's Vice President and runs the website. He is a data
   - `npm run env:start` / `npm run env:stop` — site at http://localhost:8888 (admin/password), tests site at :8889
   - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container
   - `npx wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker <cmd>` — run PHPUnit/composer in the tests container
-  - `npm run composer -- install` — install dev dependencies (once, and after `composer.json` changes)
-  - `npm test` — PHPUnit in the tests container (`npm test -- --filter <name>` for one test)
-  - `npm run build:zip` — `build/mhba-auction-tracker-<version>.zip` from committed files at HEAD; `.gitattributes` `export-ignore` decides what's left out
 - The repo root is the plugin directory (`mhba-auction-tracker/`); main file `mhba-auction-tracker.php`.
 
 ## Conventions
@@ -32,6 +29,21 @@ Bidder data (names, emails, phones, paddle numbers, amounts owed/paid) is member
 
 ## Deploy
 Zip → wp-admin → Plugins → Add New → Upload Plugin → replace → activate, on production. Versioned zip names (`mhba-auction-tracker-x.y.z.zip`); bump the plugin header version and `CHANGELOG.md` together. Take a Cloudways backup before anything non-trivial, and purge both cache layers (WP Rocket + Cloudflare) after deploying. No staging unless a change is genuinely risky.
+
+## Workflow: Matt Pocock's skills
+
+We build with Matt Pocock's skills (the `mattpocock-skills` plugin), following its flow:
+
+1. **Spec**: `docs/PRD.md`, sharpened with `/grill-with-docs` (which also maintains `GLOSSARY.md` and `docs/adr/`). One PRD for the whole product, organised by release; the release issue (e.g. #1 for R1) is the parent.
+2. **Tickets**: `/to-tickets` breaks a release into **tracer-bullet** tickets — each a thin end-to-end slice, demoable on its own, sized to fit one fresh context window — published as sub-issues with native blocked-by links.
+3. **Build**: `/implement #N` in a fresh session on a `feat/<N>-<slug>` branch. It drives `/tdd` (red-green-refactor, one behaviour at a time, small commits) at the agreed seam, then `/code-review` against `main` with the ticket as the spec.
+4. **Ship**: PR (body shaped by the `pr` skill), merge, pick the next ticket on the **frontier** (all blockers closed).
+5. **Improve**: `/retro` after a session that went badly. `/ask-matt` when unsure which skill fits.
+
+Q is new to this workflow, so coach as we go:
+- Name where we are in the flow and the next step. Many of these skills are user-invoked only, so give Q the exact command to type.
+- Call out drift the moment it appears: a ticket outgrowing one context window, tests written after the code, layer-by-layer tickets, a session juggling several tickets. Propose the in-flow fix (split the ticket, return to red, start a fresh session).
+- Explain briefly *why* a step exists the first time it comes up.
 
 ## Agent skills
 
