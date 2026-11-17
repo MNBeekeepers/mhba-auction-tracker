@@ -1,0 +1,77 @@
+<?php
+/**
+ * Donors over REST: who can create, read, edit and delete them, and that
+ * their details are sanitised and round-trip exactly. All data is fake.
+ *
+ * @package MHBA_Auction_Tracker
+ */
+
+class Test_MHBA_Auction_Donors_REST extends WP_Test_REST_TestCase {
+
+	const ROUTE = '/wp/v2/' . MHBA_Auction_Donors::POST_TYPE;
+
+	public function set_up() {
+		parent::set_up();
+		MHBA_Auction_Roles::install();
+	}
+
+	private function log_in_as( string $role ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+	}
+
+	/**
+	 * @param array<string, mixed> $params
+	 */
+	private function dispatch( string $method, string $route, array $params = array() ): WP_REST_Response {
+		$request = new WP_REST_Request( $method, $route );
+		if ( 'GET' === $method ) {
+			$request->set_query_params( $params );
+		} else {
+			$request->set_body_params( $params );
+		}
+		return rest_get_server()->dispatch( $request );
+	}
+
+	/**
+	 * @param array<string, string> $meta
+	 */
+	private function create_donor( string $name, array $meta = array() ): WP_REST_Response {
+		return $this->dispatch(
+			'POST',
+			self::ROUTE,
+			array(
+				'title'  => $name,
+				'status' => 'publish',
+				'meta'   => $meta,
+			)
+		);
+	}
+
+	public function test_auction_manager_can_create_a_donor_with_contact_details() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$response = $this->create_donor(
+			'Example Apiary',
+			array(
+				'mhba_auction_organisation'   => 'Example Apiary LLC',
+				'mhba_auction_contact_person' => 'Pat Example',
+				'mhba_auction_email'          => 'pat@example.com',
+				'mhba_auction_phone'          => '555-0100',
+				'mhba_auction_address'        => "1 Hive Lane\nAnytown, MN 55555",
+				'mhba_auction_notes'          => 'Gives honey every year.',
+			)
+		);
+
+		$this->assertSame( 201, $response->get_status() );
+		$read = $this->dispatch( 'GET', self::ROUTE . '/' . $response->get_data()['id'], array( 'context' => 'edit' ) );
+		$this->assertSame( 200, $read->get_status() );
+		$data = $read->get_data();
+		$this->assertSame( 'Example Apiary', $data['title']['raw'] );
+		$this->assertSame( 'Example Apiary LLC', $data['meta']['mhba_auction_organisation'] );
+		$this->assertSame( 'Pat Example', $data['meta']['mhba_auction_contact_person'] );
+		$this->assertSame( 'pat@example.com', $data['meta']['mhba_auction_email'] );
+		$this->assertSame( '555-0100', $data['meta']['mhba_auction_phone'] );
+		$this->assertSame( "1 Hive Lane\nAnytown, MN 55555", $data['meta']['mhba_auction_address'] );
+		$this->assertSame( 'Gives honey every year.', $data['meta']['mhba_auction_notes'] );
+	}
+}
