@@ -46,4 +46,18 @@ class Test_MHBA_Auction_Events_Access extends WP_Test_REST_TestCase {
 		$this->assertErrorResponse( 'rest_cannot_update', $response, 403 );
 		$this->assertSame( '2027', get_term( $event_id )->name );
 	}
+
+	public function test_events_are_not_queryable_on_the_front_end() {
+		self::factory()->term->create(
+			array(
+				'taxonomy' => 'mhba_auction_event',
+				'name'     => '2027',
+			)
+		);
+
+		$this->go_to( home_url( '/?mhba_auction_event=2027' ) );
+
+		$this->assertFalse( is_tax( 'mhba_auction_event' ) );
+		$this->assertSame( '', get_query_var( 'mhba_auction_event' ) );
+	}
 }
