@@ -170,6 +170,72 @@ class Test_MHBA_Auction_Donors_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( array( 'Example Apiary' ), wp_list_pluck( wp_list_pluck( $response->get_data(), 'title' ), 'rendered' ) );
 	}
 
+	public function test_auction_manager_can_edit_and_delete_a_donor() {
+		$donor_id = $this->make_donor( 'Example Apiary' );
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$edit = $this->dispatch(
+			'POST',
+			self::ROUTE . '/' . $donor_id,
+			array(
+				'title' => 'Example Apiary Two',
+				'meta'  => array( MHBA_Auction_Donors::PHONE => '555-0199' ),
+			)
+		);
+		$this->assertSame( 200, $edit->get_status() );
+		$this->assertSame( 'Example Apiary Two', get_post( $donor_id )->post_title );
+		$this->assertSame( '555-0199', get_post_meta( $donor_id, MHBA_Auction_Donors::PHONE, true ) );
+
+		$delete = $this->dispatch( 'DELETE', self::ROUTE . '/' . $donor_id, array( 'force' => true ) );
+		$this->assertSame( 200, $delete->get_status() );
+		$this->assertNull( get_post( $donor_id ) );
+	}
+
+	public function test_editing_a_donor_with_an_invalid_email_changes_nothing() {
+		$donor_id = $this->make_donor( 'Example Apiary' );
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$response = $this->dispatch(
+			'POST',
+			self::ROUTE . '/' . $donor_id,
+			array(
+				'title' => 'Renamed',
+				'meta'  => array( MHBA_Auction_Donors::EMAIL => 'not-an-email' ),
+			)
+		);
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'Example Apiary', get_post( $donor_id )->post_title );
+	}
+
+	/**
+	 * @dataProvider writers_without_manage_capability
+	 */
+	public function test_cannot_create_edit_or_delete_donors_without_manage_capability( string $role ) {
+		$donor_id = $this->make_donor( 'Example Apiary' );
+		$this->log_in_as( $role );
+
+		$this->assertErrorResponse( 'rest_cannot_create', $this->create_donor( 'Another Apiary' ), 403 );
+		$this->assertErrorResponse(
+			'rest_cannot_edit',
+			$this->dispatch( 'POST', self::ROUTE . '/' . $donor_id, array( 'title' => 'Renamed' ) ),
+			403
+		);
+		$this->assertErrorResponse(
+			'rest_cannot_delete',
+			$this->dispatch( 'DELETE', self::ROUTE . '/' . $donor_id, array( 'force' => true ) ),
+			403
+		);
+		$this->assertSame( 'Example Apiary', get_post( $donor_id )->post_title );
+	}
+
+	public static function writers_without_manage_capability(): array {
+		return array(
+			'Auction volunteer' => array( MHBA_Auction_Roles::VOLUNTEER ),
+			'editor'            => array( 'editor' ),
+		);
+	}
+
 	public function test_contact_details_are_stripped_of_markup() {
 		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
 
