@@ -31,7 +31,14 @@ class MHBA_Auction_Events {
 				),
 				'public'       => false,
 				'show_ui'      => true,
+				'show_in_rest' => true,
 				'hierarchical' => false,
+				'capabilities' => array(
+					'manage_terms' => MHBA_Auction_Capabilities::MANAGE,
+					'edit_terms'   => MHBA_Auction_Capabilities::MANAGE,
+					'delete_terms' => MHBA_Auction_Capabilities::MANAGE,
+					'assign_terms' => MHBA_Auction_Capabilities::MANAGE,
+				),
 			)
 		);
 	}
