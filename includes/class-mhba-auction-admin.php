@@ -16,6 +16,14 @@ class MHBA_Auction_Admin {
 	/** Events list column marking the Current Event. */
 	const CURRENT_COLUMN = 'mhba_auction_current';
 
+	/**
+	 * The top-level menu's own slug. It can't be the Events screen URL:
+	 * WordPress then routes plugin pages under it (Settings) through
+	 * edit-tags.php, which can't load them. The menu item still opens Events,
+	 * because a top-level item links to its first submenu entry.
+	 */
+	const MENU = 'mhba-auction';
+
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
 		add_filter( 'parent_file', array( __CLASS__, 'highlight_menu' ) );
@@ -32,26 +40,29 @@ class MHBA_Auction_Admin {
 			__( 'Auction', 'mhba-auction-tracker' ),
 			__( 'Auction', 'mhba-auction-tracker' ),
 			MHBA_Auction_Capabilities::MANAGE,
-			self::events_url(),
+			self::MENU,
 			'',
 			'dashicons-hammer',
 			26
 		);
 		add_submenu_page(
-			self::events_url(),
+			self::MENU,
 			__( 'Events', 'mhba-auction-tracker' ),
 			__( 'Events', 'mhba-auction-tracker' ),
 			MHBA_Auction_Capabilities::MANAGE,
 			self::events_url()
 		);
 		add_submenu_page(
-			self::events_url(),
+			self::MENU,
 			__( 'Auction Settings', 'mhba-auction-tracker' ),
 			__( 'Settings', 'mhba-auction-tracker' ),
 			MHBA_Auction_Capabilities::MANAGE,
 			MHBA_Auction_Settings::PAGE,
 			array( 'MHBA_Auction_Settings', 'render_page' )
 		);
+		// WordPress copies the top-level item in as a first submenu entry;
+		// drop it so the menu (and its first entry) is Events.
+		remove_submenu_page( self::MENU, self::MENU );
 	}
 
 	/**
@@ -61,7 +72,7 @@ class MHBA_Auction_Admin {
 	public static function highlight_menu( $parent_file ) {
 		$screen = get_current_screen();
 		if ( $screen && MHBA_Auction_Events::TAXONOMY === $screen->taxonomy ) {
-			return self::events_url();
+			return self::MENU;
 		}
 		return $parent_file;
 	}
