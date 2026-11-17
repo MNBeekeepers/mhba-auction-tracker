@@ -38,6 +38,14 @@ class MHBA_Auction_Admin {
 			MHBA_Auction_Capabilities::MANAGE,
 			self::events_url()
 		);
+		add_submenu_page(
+			self::events_url(),
+			__( 'Auction Settings', 'mhba-auction-tracker' ),
+			__( 'Settings', 'mhba-auction-tracker' ),
+			MHBA_Auction_Capabilities::MANAGE,
+			MHBA_Auction_Settings::PAGE,
+			array( 'MHBA_Auction_Settings', 'render_page' )
+		);
 	}
 
 	/**
