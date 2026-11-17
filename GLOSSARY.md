@@ -19,7 +19,7 @@ One year's banquet auction. Every Item, Package, Paddle and Sale belongs to exac
 _Avoid_: Auction year, campaign
 
 **Current Event**:
-The Event that new Items and Packages go into unless another is chosen. Set by a manager in the auction settings; the first Event created becomes current automatically.
+The Event that new Items and Packages go into unless another is chosen. Set by a manager under Auction → Settings; the first Event created becomes current automatically. Deleting the Current Event leaves no Current Event until a manager chooses one (or the next Event created becomes current); another Event is never picked automatically.
 _Avoid_: Active year, default event
 
 **Donor**:
