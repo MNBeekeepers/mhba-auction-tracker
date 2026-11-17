@@ -24,8 +24,8 @@ final class MHBA_Auction_Donor {
 	 */
 	public static function init(): void {
 		add_action( 'init', array( self::class, 'register' ) );
-		add_action( 'admin_menu', array( self::class, 'add_new_submenu' ) );
-		add_filter( 'wp_insert_post_data', array( self::class, 'store_plain_title' ), 10, 3 );
+		MHBA_Auction_Admin::add_new_submenu( self::POST_TYPE );
+		MHBA_Auction_Text::use_plain_titles( self::POST_TYPE );
 		add_filter( 'enter_title_here', array( self::class, 'title_placeholder' ), 10, 2 );
 		add_action( 'add_meta_boxes_' . self::POST_TYPE, array( self::class, 'add_meta_boxes' ) );
 		add_action( 'save_post_' . self::POST_TYPE, array( self::class, 'save_meta_box' ) );
@@ -48,14 +48,14 @@ final class MHBA_Auction_Donor {
 			'_mhba_auction_organisation'   => array(
 				'label'    => __( 'Organisation', 'mhba-auction-tracker' ),
 				'type'     => 'text',
-				'sanitize' => array( self::class, 'sanitize_line' ),
+				'sanitize' => array( MHBA_Auction_Text::class, 'sanitize_line' ),
 				'column'   => true,
 				'search'   => true,
 			),
 			'_mhba_auction_contact_person' => array(
 				'label'    => __( 'Contact person', 'mhba-auction-tracker' ),
 				'type'     => 'text',
-				'sanitize' => array( self::class, 'sanitize_line' ),
+				'sanitize' => array( MHBA_Auction_Text::class, 'sanitize_line' ),
 				'column'   => false,
 				'search'   => true,
 			),
@@ -69,21 +69,21 @@ final class MHBA_Auction_Donor {
 			'_mhba_auction_phone'          => array(
 				'label'    => __( 'Phone', 'mhba-auction-tracker' ),
 				'type'     => 'tel',
-				'sanitize' => array( self::class, 'sanitize_line' ),
+				'sanitize' => array( MHBA_Auction_Text::class, 'sanitize_line' ),
 				'column'   => true,
 				'search'   => false,
 			),
 			'_mhba_auction_address'        => array(
 				'label'    => __( 'Address', 'mhba-auction-tracker' ),
 				'type'     => 'textarea',
-				'sanitize' => array( self::class, 'sanitize_multiline' ),
+				'sanitize' => array( MHBA_Auction_Text::class, 'sanitize_multiline' ),
 				'column'   => false,
 				'search'   => false,
 			),
 			'_mhba_auction_notes'          => array(
 				'label'    => __( 'Notes', 'mhba-auction-tracker' ),
 				'type'     => 'textarea',
-				'sanitize' => array( self::class, 'sanitize_multiline' ),
+				'sanitize' => array( MHBA_Auction_Text::class, 'sanitize_multiline' ),
 				'column'   => false,
 				'search'   => false,
 			),
@@ -152,70 +152,10 @@ final class MHBA_Auction_Donor {
 	}
 
 	/**
-	 * Add "Add Donor" under the Auction menu, right after "Donors" (which
-	 * WordPress adds at the same priority, just before this runs).
-	 *
-	 * Besides being handy, this is required: without a menu entry for
-	 * post-new.php?post_type=..., WordPress matches the screen to the core
-	 * "Add New Post" item, which managers can't use, and refuses access.
-	 */
-	public static function add_new_submenu(): void {
-		$type = get_post_type_object( self::POST_TYPE );
-		add_submenu_page(
-			MHBA_Auction_Admin::MENU_SLUG,
-			$type->labels->add_new_item,
-			$type->labels->add_new_item,
-			$type->cap->create_posts,
-			'post-new.php?post_type=' . self::POST_TYPE
-		);
-	}
-
-	/**
 	 * Meta auth callback: only auction managers may write Donor fields.
 	 */
 	public static function can_edit_meta(): bool {
 		return current_user_can( MHBA_Auction_Roles::CAP_MANAGE );
-	}
-
-	/**
-	 * Store Donor names as plain text. By default WordPress runs post titles
-	 * through kses for users without `unfiltered_html`, which turns
-	 * "Brød & Honning" into "Brød &amp; Honning". Tags are still stripped.
-	 * Named so it isn't confused with core's sanitize_title() (slugs).
-	 *
-	 * @param array $data        Slashed, sanitized post data.
-	 * @param array $postarr     Slashed, sanitized post array.
-	 * @param array $unsanitized Slashed post array before sanitizing.
-	 */
-	public static function store_plain_title( $data, $postarr, $unsanitized ) {
-		if ( self::POST_TYPE === $data['post_type'] && isset( $unsanitized['post_title'] ) ) {
-			$data['post_title'] = wp_slash( self::sanitize_line( wp_unslash( $unsanitized['post_title'] ) ) );
-		}
-		return $data;
-	}
-
-	/**
-	 * One line of plain text: strip tags, collapse whitespace, trim.
-	 *
-	 * Used instead of sanitize_text_field(), which also deletes anything that
-	 * looks like a URL-encoded byte, so "Bee%20Co" would lose its "%20".
-	 *
-	 * @param mixed $value Raw value.
-	 */
-	public static function sanitize_line( $value ): string {
-		return trim( wp_strip_all_tags( wp_check_invalid_utf8( (string) $value ), true ) );
-	}
-
-	/**
-	 * Multi-line plain text (address, notes): as sanitize_line(), but keeps
-	 * line breaks.
-	 *
-	 * @param mixed $value Raw value.
-	 */
-	public static function sanitize_multiline( $value ): string {
-		$text  = wp_strip_all_tags( wp_check_invalid_utf8( (string) $value ) );
-		$lines = array_map( 'trim', preg_split( '/\R/u', $text ) );
-		return trim( implode( "\n", $lines ) );
 	}
 
 	/**

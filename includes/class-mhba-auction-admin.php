@@ -15,10 +15,10 @@ defined( 'ABSPATH' ) || exit;
 final class MHBA_Auction_Admin {
 
 	/**
-	 * Top-level menu slug. It is the Donor list itself, so clicking "Auction"
-	 * opens Donors rather than an empty landing page.
+	 * Top-level menu slug. It is the Item list itself, so clicking "Auction"
+	 * opens Items rather than an empty landing page.
 	 */
-	public const MENU_SLUG = 'edit.php?post_type=' . MHBA_Auction_Donor::POST_TYPE;
+	public const MENU_SLUG = 'edit.php?post_type=' . MHBA_Auction_Item::POST_TYPE;
 
 	/** Settings page slug, also the Settings API option group. */
 	public const SETTINGS_SLUG = 'mhba-auction-settings';
@@ -39,6 +39,43 @@ final class MHBA_Auction_Admin {
 		add_filter( 'submenu_file', array( self::class, 'highlight_events_submenu' ) );
 		// options.php requires manage_options unless told otherwise.
 		add_filter( 'option_page_capability_' . self::SETTINGS_SLUG, array( self::class, 'settings_capability' ) );
+	}
+
+	/**
+	 * Add an "Add <thing>" entry under the Auction menu, right after the post
+	 * type's list (which WordPress adds earlier, at admin_menu priority 10).
+	 *
+	 * Besides being handy, this is required: without a menu entry for
+	 * post-new.php?post_type=..., WordPress matches the screen to the core
+	 * "Add New Post" item, which managers can't use, and refuses access.
+	 *
+	 * @param string $post_type Post type that may be created from the menu.
+	 */
+	public static function add_new_submenu( string $post_type ): void {
+		add_action(
+			'admin_menu',
+			static function () use ( $post_type ) {
+				global $submenu;
+				$type     = get_post_type_object( $post_type );
+				$list     = 'edit.php?post_type=' . $post_type;
+				$position = null;
+				foreach ( array_values( $submenu[ self::MENU_SLUG ] ?? array() ) as $index => $entry ) {
+					if ( $list === $entry[2] ) {
+						$position = $index + 1;
+					}
+				}
+				add_submenu_page(
+					self::MENU_SLUG,
+					$type->labels->add_new_item,
+					$type->labels->add_new_item,
+					$type->cap->create_posts,
+					'post-new.php?post_type=' . $post_type,
+					'',
+					$position
+				);
+			},
+			11
+		);
 	}
 
 	/**
