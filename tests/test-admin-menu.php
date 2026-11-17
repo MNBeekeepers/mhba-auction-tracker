@@ -59,7 +59,7 @@ class Test_MHBA_Auction_Admin_Menu extends WP_UnitTestCase {
 
 	public static function roles_with_catalogue_access(): array {
 		return array(
-			'Auction manager' => array( 'mhba_auction_manager' ),
+			'Auction manager' => array( MHBA_Auction_Roles::MANAGER ),
 			'administrator'   => array( 'administrator' ),
 		);
 	}
@@ -76,7 +76,7 @@ class Test_MHBA_Auction_Admin_Menu extends WP_UnitTestCase {
 
 	public static function roles_without_catalogue_access(): array {
 		return array(
-			'Auction volunteer' => array( 'mhba_auction_volunteer' ),
+			'Auction volunteer' => array( MHBA_Auction_Roles::VOLUNTEER ),
 			'editor'            => array( 'editor' ),
 		);
 	}
