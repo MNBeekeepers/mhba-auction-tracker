@@ -247,6 +247,28 @@ class Test_MHBA_Auction_Donors_REST extends WP_Test_REST_TestCase {
 		);
 	}
 
+	public function test_donors_are_not_queryable_on_the_front_end() {
+		$this->make_donor( 'Example Apiary' );
+
+		$this->go_to( home_url( '/?' . MHBA_Auction_Donors::POST_TYPE . '=example-apiary' ) );
+		$this->assertFalse( is_singular( MHBA_Auction_Donors::POST_TYPE ) );
+		$this->assertSame( array(), $GLOBALS['wp_query']->posts );
+
+		$this->go_to( home_url( '/?s=Apiary' ) );
+		$this->assertSame( array(), $GLOBALS['wp_query']->posts );
+	}
+
+	public function test_front_end_requests_cannot_ask_for_the_donor_post_type() {
+		// Parsed the way a real request is: go_to() passes the query string
+		// as extra query vars, which core lets set post_type unchecked.
+		$_GET = array( 'post_type' => MHBA_Auction_Donors::POST_TYPE );
+		$wp   = new WP();
+
+		$wp->parse_request();
+
+		$this->assertArrayNotHasKey( 'post_type', $wp->query_vars );
+	}
+
 	public function test_contact_details_are_stripped_of_markup() {
 		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
 
