@@ -49,12 +49,27 @@ class MHBA_Auction_Events {
 	 * The Current Event, or null if there is none (no Event yet, or it was deleted).
 	 */
 	public static function current(): ?WP_Term {
-		$term_id = (int) get_option( self::CURRENT_OPTION, 0 );
+		$term_id = self::current_id();
 		if ( ! $term_id ) {
 			return null;
 		}
 		$term = get_term( $term_id, self::TAXONOMY );
 		return $term instanceof WP_Term ? $term : null;
+	}
+
+	/**
+	 * The stored Current Event term ID, 0 if none. Unlike current(), it isn't
+	 * checked against the Events that exist.
+	 */
+	public static function current_id(): int {
+		return (int) get_option( self::CURRENT_OPTION, 0 );
+	}
+
+	/**
+	 * Whether a term ID is an existing Event.
+	 */
+	public static function is_event( int $term_id ): bool {
+		return $term_id > 0 && get_term( $term_id, self::TAXONOMY ) instanceof WP_Term;
 	}
 
 	/**
@@ -72,7 +87,7 @@ class MHBA_Auction_Events {
 	 * chooses the new one, or the next Event created becomes current.
 	 */
 	public static function forget_deleted_current_event( int $term_id ): void {
-		if ( (int) get_option( self::CURRENT_OPTION, 0 ) === $term_id ) {
+		if ( self::current_id() === $term_id ) {
 			delete_option( self::CURRENT_OPTION );
 		}
 	}

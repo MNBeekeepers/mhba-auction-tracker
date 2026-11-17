@@ -31,7 +31,8 @@ class MHBA_Auction_Admin {
 		add_filter( 'manage_' . MHBA_Auction_Events::TAXONOMY . '_custom_column', array( __CLASS__, 'render_current_column' ), 10, 3 );
 	}
 
-	private static function events_url(): string {
+	/** The Events screen, relative to wp-admin. */
+	public static function events_url(): string {
 		return 'edit-tags.php?taxonomy=' . MHBA_Auction_Events::TAXONOMY;
 	}
 
