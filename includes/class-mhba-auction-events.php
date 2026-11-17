@@ -1,0 +1,67 @@
+<?php
+/**
+ * Events: one term per banquet year in a non-public taxonomy (ADR-0001),
+ * and the Current Event that new catalogue records go into.
+ *
+ * @package MHBA_Auction_Tracker
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class MHBA_Auction_Events {
+
+	const TAXONOMY = 'mhba_auction_event';
+
+	/** Option holding the Current Event's term ID. */
+	const CURRENT_OPTION = 'mhba_auction_current_event';
+
+	public static function init(): void {
+		add_action( 'init', array( __CLASS__, 'register' ) );
+		add_action( 'created_' . self::TAXONOMY, array( __CLASS__, 'make_first_event_current' ) );
+	}
+
+	public static function register(): void {
+		register_taxonomy(
+			self::TAXONOMY,
+			array(),
+			array(
+				'labels'       => array(
+					'name'          => __( 'Events', 'mhba-auction-tracker' ),
+					'singular_name' => __( 'Event', 'mhba-auction-tracker' ),
+				),
+				'public'       => false,
+				'show_ui'      => true,
+				'show_in_rest'          => true,
+				'rest_controller_class' => 'MHBA_Auction_REST_Events_Controller',
+				'hierarchical' => false,
+				'capabilities' => array(
+					'manage_terms' => MHBA_Auction_Capabilities::MANAGE,
+					'edit_terms'   => MHBA_Auction_Capabilities::MANAGE,
+					'delete_terms' => MHBA_Auction_Capabilities::MANAGE,
+					'assign_terms' => MHBA_Auction_Capabilities::MANAGE,
+				),
+			)
+		);
+	}
+
+	/**
+	 * The Current Event, or null if there is none (no Event yet, or it was deleted).
+	 */
+	public static function current(): ?WP_Term {
+		$term_id = (int) get_option( self::CURRENT_OPTION, 0 );
+		if ( ! $term_id ) {
+			return null;
+		}
+		$term = get_term( $term_id, self::TAXONOMY );
+		return $term instanceof WP_Term ? $term : null;
+	}
+
+	/**
+	 * The first Event created becomes the Current Event automatically.
+	 */
+	public static function make_first_event_current( int $term_id ): void {
+		if ( null === self::current() ) {
+			update_option( self::CURRENT_OPTION, $term_id );
+		}
+	}
+}
