@@ -95,4 +95,40 @@ class Test_MHBA_Auction_Donors_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( 'Brød & Honning Café', get_post_meta( $donor->ID, 'mhba_auction_organisation', true ) );
 		$this->assertSame( 'Søren Ærø', get_post_meta( $donor->ID, 'mhba_auction_contact_person', true ) );
 	}
+
+	public function test_invalid_email_is_rejected() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$response = $this->create_donor( 'Example Apiary', array( 'mhba_auction_email' => 'not-an-email' ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 0, (int) wp_count_posts( MHBA_Auction_Donors::POST_TYPE )->publish );
+	}
+
+	public function test_email_can_be_left_empty() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$response = $this->create_donor( 'Example Apiary', array( 'mhba_auction_email' => '' ) );
+
+		$this->assertSame( 201, $response->get_status() );
+		$this->assertSame( '', $response->get_data()['meta']['mhba_auction_email'] );
+	}
+
+	public function test_contact_details_are_stripped_of_markup() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$response = $this->create_donor(
+			'<script>alert(1)</script>Example Apiary',
+			array(
+				'mhba_auction_organisation' => '<b>Example</b> Apiary LLC',
+				'mhba_auction_notes'        => "Line one <img src=x onerror=alert(1)>\nLine two",
+			)
+		);
+
+		$this->assertSame( 201, $response->get_status() );
+		$donor_id = $response->get_data()['id'];
+		$this->assertSame( 'Example Apiary', get_post( $donor_id )->post_title );
+		$this->assertSame( 'Example Apiary LLC', get_post_meta( $donor_id, 'mhba_auction_organisation', true ) );
+		$this->assertSame( "Line one \nLine two", get_post_meta( $donor_id, 'mhba_auction_notes', true ) );
+	}
 }
