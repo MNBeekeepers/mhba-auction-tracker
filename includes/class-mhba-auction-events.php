@@ -18,6 +18,7 @@ class MHBA_Auction_Events {
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'created_' . self::TAXONOMY, array( __CLASS__, 'make_first_event_current' ) );
+		add_action( 'delete_' . self::TAXONOMY, array( __CLASS__, 'forget_deleted_current_event' ) );
 	}
 
 	public static function register(): void {
@@ -62,6 +63,17 @@ class MHBA_Auction_Events {
 	public static function make_first_event_current( int $term_id ): void {
 		if ( null === self::current() ) {
 			update_option( self::CURRENT_OPTION, $term_id );
+		}
+	}
+
+	/**
+	 * Deleting the Current Event clears the setting rather than picking
+	 * another Event, so nothing lands in the wrong year unnoticed. A manager
+	 * chooses the new one, or the next Event created becomes current.
+	 */
+	public static function forget_deleted_current_event( int $term_id ): void {
+		if ( (int) get_option( self::CURRENT_OPTION, 0 ) === $term_id ) {
+			delete_option( self::CURRENT_OPTION );
 		}
 	}
 }
