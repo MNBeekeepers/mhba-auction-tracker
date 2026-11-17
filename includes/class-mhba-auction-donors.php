@@ -102,7 +102,8 @@ class MHBA_Auction_Donors {
 				'public'       => false,
 				'show_ui'      => true,
 				'show_in_menu' => false,
-				'show_in_rest' => true,
+				'show_in_rest'          => true,
+				'rest_controller_class' => 'MHBA_Auction_REST_Donors_Controller',
 				'supports'     => array( 'title', 'custom-fields' ),
 				// Every Donor capability is the one manage capability.
 				'capabilities' => array(

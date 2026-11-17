@@ -114,6 +114,62 @@ class Test_MHBA_Auction_Donors_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( '', $response->get_data()['meta']['mhba_auction_email'] );
 	}
 
+	private function make_donor( string $name = 'Example Apiary' ): int {
+		return self::factory()->post->create(
+			array(
+				'post_type'   => MHBA_Auction_Donors::POST_TYPE,
+				'post_title'  => $name,
+				'post_status' => 'publish',
+			)
+		);
+	}
+
+	/**
+	 * @dataProvider readers_without_manage_capability
+	 */
+	public function test_cannot_list_donors_without_manage_capability( string $role, int $status ) {
+		$this->make_donor();
+		if ( $role ) {
+			$this->log_in_as( $role );
+		}
+
+		$response = $this->dispatch( 'GET', self::ROUTE );
+
+		$this->assertErrorResponse( 'rest_forbidden_context', $response, $status );
+	}
+
+	/**
+	 * @dataProvider readers_without_manage_capability
+	 */
+	public function test_cannot_read_a_donor_without_manage_capability( string $role, int $status ) {
+		$donor_id = $this->make_donor();
+		if ( $role ) {
+			$this->log_in_as( $role );
+		}
+
+		$response = $this->dispatch( 'GET', self::ROUTE . '/' . $donor_id );
+
+		$this->assertErrorResponse( 'rest_forbidden_context', $response, $status );
+	}
+
+	public static function readers_without_manage_capability(): array {
+		return array(
+			'logged out'        => array( '', 401 ),
+			'Auction volunteer' => array( MHBA_Auction_Roles::VOLUNTEER, 403 ),
+			'editor'            => array( 'editor', 403 ),
+		);
+	}
+
+	public function test_auction_manager_can_list_donors() {
+		$this->make_donor( 'Example Apiary' );
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$response = $this->dispatch( 'GET', self::ROUTE );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array( 'Example Apiary' ), wp_list_pluck( wp_list_pluck( $response->get_data(), 'title' ), 'rendered' ) );
+	}
+
 	public function test_contact_details_are_stripped_of_markup() {
 		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
 
