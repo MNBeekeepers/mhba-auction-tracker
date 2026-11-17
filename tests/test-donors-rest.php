@@ -13,6 +13,9 @@ class Test_MHBA_Auction_Donors_REST extends WP_Test_REST_TestCase {
 	public function set_up() {
 		parent::set_up();
 		MHBA_Auction_Roles::install();
+		// The test library unregisters every meta key after each test (but
+		// keeps plugin post types), so register the Donor meta again.
+		MHBA_Auction_Donors::register();
 	}
 
 	private function log_in_as( string $role ): void {
@@ -73,5 +76,23 @@ class Test_MHBA_Auction_Donors_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( '555-0100', $data['meta']['mhba_auction_phone'] );
 		$this->assertSame( "1 Hive Lane\nAnytown, MN 55555", $data['meta']['mhba_auction_address'] );
 		$this->assertSame( 'Gives honey every year.', $data['meta']['mhba_auction_notes'] );
+	}
+
+	public function test_non_ascii_name_with_ampersand_round_trips_exactly() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$response = $this->create_donor(
+			'Brød & Honning',
+			array(
+				'mhba_auction_organisation'   => 'Brød & Honning Café',
+				'mhba_auction_contact_person' => 'Søren Ærø',
+			)
+		);
+
+		$this->assertSame( 201, $response->get_status() );
+		$donor = get_post( $response->get_data()['id'] );
+		$this->assertSame( 'Brød & Honning', $donor->post_title );
+		$this->assertSame( 'Brød & Honning Café', get_post_meta( $donor->ID, 'mhba_auction_organisation', true ) );
+		$this->assertSame( 'Søren Ærø', get_post_meta( $donor->ID, 'mhba_auction_contact_person', true ) );
 	}
 }

@@ -15,6 +15,27 @@ class MHBA_Auction_Donors {
 
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
+		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_name_as_plain_text' ), 10, 3 );
+	}
+
+	/**
+	 * A Donor's name is plain text, not HTML. Without unfiltered_html (which
+	 * Auction managers don't have), WordPress runs post titles through its
+	 * HTML filter, turning "Brød & Honning" into "Brød &amp; Honning". Store
+	 * the name stripped of tags instead; it's escaped wherever it's shown.
+	 *
+	 * @param array<string, mixed> $data                Slashed, sanitised post data.
+	 * @param array<string, mixed> $postarr             Slashed, sanitised post array.
+	 * @param array<string, mixed> $unsanitized_postarr Slashed post array as passed in.
+	 * @return array<string, mixed>
+	 */
+	public static function save_name_as_plain_text( $data, $postarr, $unsanitized_postarr ) {
+		if ( self::POST_TYPE !== ( $data['post_type'] ?? '' ) || ! isset( $unsanitized_postarr['post_title'] ) ) {
+			return $data;
+		}
+		$name               = sanitize_text_field( wp_unslash( (string) $unsanitized_postarr['post_title'] ) );
+		$data['post_title'] = wp_slash( $name );
+		return $data;
 	}
 
 	/**
