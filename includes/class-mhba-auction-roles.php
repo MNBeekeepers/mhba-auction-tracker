@@ -20,8 +20,14 @@ class MHBA_Auction_Roles {
 		register_activation_hook( $plugin_file, array( __CLASS__, 'install' ) );
 	}
 
+	/**
+	 * Create both roles, or reset them if they already exist. add_role() does
+	 * nothing for an existing role, so a role left by an earlier version is
+	 * removed and re-added with today's capabilities. Users keep the role:
+	 * WordPress stores it on the user by name, not by definition.
+	 */
 	public static function install(): void {
-		add_role(
+		self::reset_role(
 			self::MANAGER,
 			__( 'Auction manager', 'mhba-auction-tracker' ),
 			array(
@@ -30,7 +36,7 @@ class MHBA_Auction_Roles {
 				MHBA_Auction_Capabilities::RUN_EVENT => true,
 			)
 		);
-		add_role(
+		self::reset_role(
 			self::VOLUNTEER,
 			__( 'Auction volunteer', 'mhba-auction-tracker' ),
 			array(
@@ -38,6 +44,14 @@ class MHBA_Auction_Roles {
 				MHBA_Auction_Capabilities::RUN_EVENT => true,
 			)
 		);
+	}
+
+	/**
+	 * @param array<string, bool> $capabilities
+	 */
+	private static function reset_role( string $role, string $display_name, array $capabilities ): void {
+		remove_role( $role );
+		add_role( $role, $display_name, $capabilities );
 	}
 
 	/**

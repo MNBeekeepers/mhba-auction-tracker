@@ -48,6 +48,19 @@ class Test_MHBA_Auction_Roles extends WP_UnitTestCase {
 		$this->assertFalse( user_can( $volunteer, 'mhba_auction_manage' ) );
 	}
 
+	public function test_activation_brings_an_existing_role_up_to_date() {
+		// A role left behind by an earlier version, with an old capability.
+		add_role( self::VOLUNTEER, 'Old volunteer', array( 'read' => true, 'mhba_auction_operate' => true ) );
+		$volunteer = $this->user_with_role( self::VOLUNTEER );
+
+		$this->activate_plugin();
+		$volunteer = get_userdata( $volunteer->ID );
+
+		$this->assertTrue( user_can( $volunteer, 'mhba_auction_run_event' ) );
+		$this->assertFalse( user_can( $volunteer, 'mhba_auction_operate' ) );
+		$this->assertSame( 'Auction volunteer', wp_roles()->role_names[ self::VOLUNTEER ] );
+	}
+
 	public function test_administrators_have_both_auction_capabilities() {
 		$administrator = $this->user_with_role( 'administrator' );
 

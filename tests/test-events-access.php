@@ -10,6 +10,11 @@ class Test_MHBA_Auction_Events_Access extends WP_Test_REST_TestCase {
 
 	const ROUTE = '/wp/v2/' . MHBA_Auction_Events::TAXONOMY;
 
+	public function set_up() {
+		parent::set_up();
+		MHBA_Auction_Roles::install();
+	}
+
 	private function make_event( string $name ): int {
 		return self::factory()->term->create(
 			array(
@@ -36,6 +41,29 @@ class Test_MHBA_Auction_Events_Access extends WP_Test_REST_TestCase {
 		$this->assertSame( 201, $response->get_status() );
 		$this->assertInstanceOf( WP_Term::class, MHBA_Auction_Events::current() );
 		$this->assertSame( '2027', MHBA_Auction_Events::current()->name );
+	}
+
+	public function test_auction_manager_can_create_event_over_rest() {
+		$response = $this->create_event_as( MHBA_Auction_Roles::MANAGER, '2027' );
+
+		$this->assertSame( 201, $response->get_status() );
+		$this->assertSame( '2027', MHBA_Auction_Events::current()->name );
+	}
+
+	public function test_auction_volunteer_cannot_create_event_over_rest() {
+		$response = $this->create_event_as( MHBA_Auction_Roles::VOLUNTEER, '2027' );
+
+		$this->assertErrorResponse( 'rest_cannot_create', $response, 403 );
+		$this->assertNull( MHBA_Auction_Events::current() );
+	}
+
+	public function test_auction_volunteer_cannot_list_events_over_rest() {
+		$this->make_event( '2027' );
+		$this->log_in_as( MHBA_Auction_Roles::VOLUNTEER );
+
+		$response = rest_get_server()->dispatch( new WP_REST_Request( 'GET', self::ROUTE ) );
+
+		$this->assertErrorResponse( 'rest_forbidden_context', $response, 403 );
 	}
 
 	public function test_non_ascii_event_name_round_trips_over_rest() {
