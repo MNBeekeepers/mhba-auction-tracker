@@ -13,9 +13,44 @@ class MHBA_Auction_Donors {
 
 	const POST_TYPE = 'mhba_auction_donor';
 
+	const ORGANISATION   = 'mhba_auction_organisation';
+	const CONTACT_PERSON = 'mhba_auction_contact_person';
+	const EMAIL          = 'mhba_auction_email';
+	const PHONE          = 'mhba_auction_phone';
+	const ADDRESS        = 'mhba_auction_address';
+	const NOTES          = 'mhba_auction_notes';
+
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_name_as_plain_text' ), 10, 3 );
+		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_email' ), 10, 2 );
+	}
+
+	/**
+	 * Email is optional, but if given it must be an email address.
+	 */
+	public static function is_valid_email( string $email ): bool {
+		return '' === $email || false !== is_email( $email );
+	}
+
+	/**
+	 * Core saves a post before its meta, so a bad email in the meta would
+	 * still leave a new Donor behind. Refuse the whole request up front.
+	 *
+	 * @param stdClass|WP_Error $prepared_post The post about to be saved.
+	 * @param WP_REST_Request   $request       The request.
+	 * @return stdClass|WP_Error
+	 */
+	public static function reject_invalid_email( $prepared_post, $request ) {
+		$meta = $request['meta'];
+		if ( is_array( $meta ) && isset( $meta[ self::EMAIL ] ) && ! self::is_valid_email( (string) $meta[ self::EMAIL ] ) ) {
+			return new WP_Error(
+				'rest_invalid_param',
+				__( 'The Donor email is not a valid email address.', 'mhba-auction-tracker' ),
+				array( 'status' => 400 )
+			);
+		}
+		return $prepared_post;
 	}
 
 	/**
@@ -45,12 +80,12 @@ class MHBA_Auction_Donors {
 	 */
 	public static function fields(): array {
 		return array(
-			'mhba_auction_organisation'   => 'sanitize_text_field',
-			'mhba_auction_contact_person' => 'sanitize_text_field',
-			'mhba_auction_email'          => 'sanitize_email',
-			'mhba_auction_phone'          => 'sanitize_text_field',
-			'mhba_auction_address'        => 'sanitize_textarea_field',
-			'mhba_auction_notes'          => 'sanitize_textarea_field',
+			self::ORGANISATION   => 'sanitize_text_field',
+			self::CONTACT_PERSON => 'sanitize_text_field',
+			self::EMAIL          => 'sanitize_email',
+			self::PHONE          => 'sanitize_text_field',
+			self::ADDRESS        => 'sanitize_textarea_field',
+			self::NOTES          => 'sanitize_textarea_field',
 		);
 	}
 
