@@ -14,7 +14,9 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
 - Local WordPress runs in Docker via **wp-env** (`.wp-env.json`, pinned to WP 7.0 / PHP 8.4). PHP and Composer are **not** installed in WSL — run PHP tooling inside the containers:
   - `npm run env:start` / `npm run env:stop` — site at http://localhost:8888 (admin/password), tests site at :8889
   - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container
-  - `npx wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker <cmd>` — run PHPUnit/composer in the tests container
+  - `npm run test` — the PHPUnit suite (`tests/test-*.php`, WordPress's own test library) in the tests container. Pass PHPUnit args after `--`, e.g. `npm run test -- --filter current_event`
+  - `npm run composer -- install` — install the PHPUnit dev dependencies into `vendor/` (once, or after `composer.json` changes)
+  - `npm run build:zip` — release zip in `build/`, built from committed files only (see `.gitattributes`)
 - The repo root is the plugin directory (`mhba-auction-tracker/`); main file `mhba-auction-tracker.php`.
 
 ## Conventions
