@@ -26,6 +26,10 @@ _Avoid_: Active year, default event
 A person or business that gives Items to the auction. Donors carry over from one Event to the next.
 _Avoid_: Contributor, sponsor
 
+**Contact person**:
+The person to speak to at a Donor that's a business, kept with the Donor's contact details (organisation, email, phone, address). Not the same as a Donor contact.
+_Avoid_: Donor contact (that's the per-Event relationship)
+
 **Item**:
 One donated thing, or a set of identical things, catalogued with its Donor, a quantity and an estimated value for the whole quantity. A Donor's gift of different things is several Items. Each Item is either Pledged (promised) or Received (in hand).
 _Avoid_: Lot, donation, prize
