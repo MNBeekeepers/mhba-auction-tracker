@@ -1,0 +1,29 @@
+<?php
+/**
+ * The Auction manager and Auction volunteer roles.
+ *
+ * Roles live in the database (wp_options), so they're created when the plugin
+ * is activated rather than on every page load, kept when it's deactivated,
+ * and removed by uninstall.php when it's deleted.
+ *
+ * @package MHBA_Auction_Tracker
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class MHBA_Auction_Roles {
+
+	const MANAGER = 'mhba_auction_manager';
+
+	public static function init( string $plugin_file ): void {
+		register_activation_hook( $plugin_file, array( __CLASS__, 'install' ) );
+	}
+
+	public static function install(): void {
+		add_role(
+			self::MANAGER,
+			__( 'Auction manager', 'mhba-auction-tracker' ),
+			array( MHBA_Auction_Capabilities::MANAGE => true )
+		);
+	}
+}
