@@ -13,7 +13,8 @@ defined( 'ABSPATH' ) || exit;
 
 class MHBA_Auction_Roles {
 
-	const MANAGER = 'mhba_auction_manager';
+	const MANAGER   = 'mhba_auction_manager';
+	const VOLUNTEER = 'mhba_auction_volunteer';
 
 	public static function init( string $plugin_file ): void {
 		register_activation_hook( $plugin_file, array( __CLASS__, 'install' ) );
@@ -23,7 +24,19 @@ class MHBA_Auction_Roles {
 		add_role(
 			self::MANAGER,
 			__( 'Auction manager', 'mhba-auction-tracker' ),
-			array( MHBA_Auction_Capabilities::MANAGE => true )
+			array(
+				'read'                               => true,
+				MHBA_Auction_Capabilities::MANAGE    => true,
+				MHBA_Auction_Capabilities::RUN_EVENT => true,
+			)
+		);
+		add_role(
+			self::VOLUNTEER,
+			__( 'Auction volunteer', 'mhba-auction-tracker' ),
+			array(
+				'read'                               => true,
+				MHBA_Auction_Capabilities::RUN_EVENT => true,
+			)
 		);
 	}
 }
