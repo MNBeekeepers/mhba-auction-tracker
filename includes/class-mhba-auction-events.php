@@ -17,7 +17,7 @@ class MHBA_Auction_Events {
 
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
-		add_action( 'created_' . self::TAXONOMY, array( __CLASS__, 'on_created' ) );
+		add_action( 'created_' . self::TAXONOMY, array( __CLASS__, 'make_first_event_current' ) );
 	}
 
 	public static function register(): void {
@@ -31,7 +31,8 @@ class MHBA_Auction_Events {
 				),
 				'public'       => false,
 				'show_ui'      => true,
-				'show_in_rest' => true,
+				'show_in_rest'          => true,
+				'rest_controller_class' => 'MHBA_Auction_REST_Events_Controller',
 				'hierarchical' => false,
 				'capabilities' => array(
 					'manage_terms' => MHBA_Auction_Capabilities::MANAGE,
@@ -44,7 +45,7 @@ class MHBA_Auction_Events {
 	}
 
 	/**
-	 * The Current Event, or null if no Event has been created yet.
+	 * The Current Event, or null if there is none (no Event yet, or it was deleted).
 	 */
 	public static function current(): ?WP_Term {
 		$term_id = (int) get_option( self::CURRENT_OPTION, 0 );
@@ -58,7 +59,7 @@ class MHBA_Auction_Events {
 	/**
 	 * The first Event created becomes the Current Event automatically.
 	 */
-	public static function on_created( int $term_id ): void {
+	public static function make_first_event_current( int $term_id ): void {
 		if ( null === self::current() ) {
 			update_option( self::CURRENT_OPTION, $term_id );
 		}

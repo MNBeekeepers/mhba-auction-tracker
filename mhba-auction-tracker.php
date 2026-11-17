@@ -20,6 +20,7 @@ define( 'MHBA_AUCTION_DIR', plugin_dir_path( __FILE__ ) );
 
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-capabilities.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-events.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-events-controller.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-admin.php';
 
 MHBA_Auction_Capabilities::init();

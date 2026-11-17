@@ -40,7 +40,11 @@ class MHBA_Auction_Admin {
 		);
 	}
 
-	public static function highlight_menu( string $parent_file ): string {
+	/**
+	 * @param string|null $parent_file Core can pass null on some screens, so it isn't type-hinted.
+	 * @return string|null
+	 */
+	public static function highlight_menu( $parent_file ) {
 		$screen = get_current_screen();
 		if ( $screen && MHBA_Auction_Events::TAXONOMY === $screen->taxonomy ) {
 			return self::events_url();
