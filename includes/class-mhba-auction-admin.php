@@ -3,7 +3,8 @@
  * The Auction admin menu.
  *
  * Events use WordPress's own term screen (edit-tags.php); the menu just links
- * to it and keeps Auction → Events highlighted while it's open.
+ * to it, keeps Auction → Events highlighted while it's open, and adds a
+ * column marking the Current Event. Auction → Settings is MHBA_Auction_Settings.
  *
  * @package MHBA_Auction_Tracker
  */
@@ -12,9 +13,14 @@ defined( 'ABSPATH' ) || exit;
 
 class MHBA_Auction_Admin {
 
+	/** Events list column marking the Current Event. */
+	const CURRENT_COLUMN = 'mhba_auction_current';
+
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
 		add_filter( 'parent_file', array( __CLASS__, 'highlight_menu' ) );
+		add_filter( 'manage_edit-' . MHBA_Auction_Events::TAXONOMY . '_columns', array( __CLASS__, 'add_current_column' ) );
+		add_filter( 'manage_' . MHBA_Auction_Events::TAXONOMY . '_custom_column', array( __CLASS__, 'render_current_column' ), 10, 3 );
 	}
 
 	private static function events_url(): string {
@@ -58,5 +64,38 @@ class MHBA_Auction_Admin {
 			return self::events_url();
 		}
 		return $parent_file;
+	}
+
+	/**
+	 * Add the Current column right after the Event's name.
+	 *
+	 * @param array<string, string> $columns
+	 * @return array<string, string>
+	 */
+	public static function add_current_column( array $columns ): array {
+		$with_current = array();
+		foreach ( $columns as $key => $heading ) {
+			$with_current[ $key ] = $heading;
+			if ( 'name' === $key ) {
+				$with_current[ self::CURRENT_COLUMN ] = __( 'Current', 'mhba-auction-tracker' );
+			}
+		}
+		return $with_current;
+	}
+
+	/**
+	 * @param string $content Content so far (other plugins may have added some).
+	 * @param string $column  Column key.
+	 * @param int    $term_id The row's Event.
+	 */
+	public static function render_current_column( $content, $column, $term_id ): string {
+		if ( self::CURRENT_COLUMN !== $column ) {
+			return (string) $content;
+		}
+		$current = MHBA_Auction_Events::current();
+		if ( $current && $current->term_id === (int) $term_id ) {
+			return '<strong>' . esc_html__( 'Current Event', 'mhba-auction-tracker' ) . '</strong>';
+		}
+		return '';
 	}
 }
