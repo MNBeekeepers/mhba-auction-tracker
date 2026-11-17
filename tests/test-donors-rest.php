@@ -170,6 +170,17 @@ class Test_MHBA_Auction_Donors_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( array( 'Example Apiary' ), wp_list_pluck( wp_list_pluck( $response->get_data(), 'title' ), 'rendered' ) );
 	}
 
+	public function test_rest_search_matches_contact_details() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+		$this->create_donor( 'Example Apiary', array( MHBA_Auction_Donors::CONTACT_PERSON => 'Pat Sample' ) );
+		$this->create_donor( 'Another Apiary' );
+
+		$response = $this->dispatch( 'GET', self::ROUTE, array( 'search' => 'Pat Sample' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array( 'Example Apiary' ), wp_list_pluck( wp_list_pluck( $response->get_data(), 'title' ), 'rendered' ) );
+	}
+
 	public function test_auction_manager_can_edit_and_delete_a_donor() {
 		$donor_id = $this->make_donor( 'Example Apiary' );
 		$this->log_in_as( MHBA_Auction_Roles::MANAGER );

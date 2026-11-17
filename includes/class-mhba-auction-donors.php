@@ -24,6 +24,42 @@ class MHBA_Auction_Donors {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_name_as_plain_text' ), 10, 3 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_email' ), 10, 2 );
+		add_filter( 'posts_search', array( __CLASS__, 'search_contact_details' ), 10, 2 );
+	}
+
+	/**
+	 * Searching Donors (the Donor list, REST ?search=) matches every search
+	 * word against the name, organisation, contact person or email, instead
+	 * of core's title and content.
+	 *
+	 * @param string   $search The search SQL core built ('' if not searching).
+	 * @param WP_Query $query  The query.
+	 */
+	public static function search_contact_details( $search, $query ): string {
+		$terms = (array) $query->get( 'search_terms' );
+		if ( '' === $search || ! $terms || array( self::POST_TYPE ) !== (array) $query->get( 'post_type' ) ) {
+			return (string) $search;
+		}
+
+		global $wpdb;
+		$clauses = array();
+		foreach ( $terms as $term ) {
+			$like      = '%' . $wpdb->esc_like( (string) $term ) . '%';
+			$clauses[] = $wpdb->prepare(
+				"({$wpdb->posts}.post_title LIKE %s OR EXISTS (
+					SELECT 1 FROM {$wpdb->postmeta} AS donor_meta
+					WHERE donor_meta.post_id = {$wpdb->posts}.ID
+					AND donor_meta.meta_key IN (%s, %s, %s)
+					AND donor_meta.meta_value LIKE %s
+				))",
+				$like,
+				self::ORGANISATION,
+				self::CONTACT_PERSON,
+				self::EMAIL,
+				$like
+			);
+		}
+		return ' AND (' . implode( ' AND ', $clauses ) . ') ';
 	}
 
 	/**
