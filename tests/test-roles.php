@@ -38,4 +38,13 @@ class Test_MHBA_Auction_Roles extends WP_UnitTestCase {
 		$this->assertInstanceOf( WP_Role::class, get_role( self::MANAGER ) );
 		$this->assertTrue( user_can( $this->user_with_role( self::MANAGER ), 'mhba_auction_manage' ) );
 	}
+
+	public function test_activation_creates_an_auction_volunteer_role_for_event_night_only() {
+		$this->activate_plugin();
+		$volunteer = $this->user_with_role( self::VOLUNTEER );
+
+		$this->assertInstanceOf( WP_Role::class, get_role( self::VOLUNTEER ) );
+		$this->assertTrue( user_can( $volunteer, 'mhba_auction_run_event' ) );
+		$this->assertFalse( user_can( $volunteer, 'mhba_auction_manage' ) );
+	}
 }
