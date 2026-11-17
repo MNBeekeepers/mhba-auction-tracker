@@ -20,4 +20,23 @@ class Test_MHBA_Auction_Events extends WP_UnitTestCase {
 
 		$this->assertSame( $event_id, MHBA_Auction_Events::current()->term_id );
 	}
+
+	public function test_creating_later_events_does_not_change_current_event() {
+		$first = $this->create_event( '2027' );
+
+		$this->create_event( '2028' );
+
+		$this->assertSame( $first, MHBA_Auction_Events::current()->term_id );
+	}
+
+	public function test_after_deleting_current_event_next_event_created_becomes_current() {
+		$first = $this->create_event( '2027' );
+		wp_delete_term( $first, 'mhba_auction_event' );
+
+		$this->assertNull( MHBA_Auction_Events::current() );
+
+		$next = $this->create_event( '2028' );
+
+		$this->assertSame( $next, MHBA_Auction_Events::current()->term_id );
+	}
 }
