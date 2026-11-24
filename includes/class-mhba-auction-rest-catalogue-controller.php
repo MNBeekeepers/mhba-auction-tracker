@@ -1,17 +1,18 @@
 <?php
 /**
- * REST controller for Donors.
+ * REST controller for the catalogue post types (Donors and Items).
  *
  * Core lets anyone, logged out included, read published posts of any post
- * type shown in REST. Donor details are contact PII, so reading them needs
- * the same capability as writing them.
+ * type shown in REST. Donor details are contact PII and the catalogue is
+ * the committee's working data, so reading them needs the same capability
+ * as writing them.
  *
  * @package MHBA_Auction_Tracker
  */
 
 defined( 'ABSPATH' ) || exit;
 
-class MHBA_Auction_REST_Donors_Controller extends WP_REST_Posts_Controller {
+class MHBA_Auction_REST_Catalogue_Controller extends WP_REST_Posts_Controller {
 
 	/**
 	 * @param WP_REST_Request $request Full details about the request.
@@ -38,7 +39,11 @@ class MHBA_Auction_REST_Donors_Controller extends WP_REST_Posts_Controller {
 		}
 		return new WP_Error(
 			'rest_forbidden_context',
-			__( 'Sorry, you are not allowed to view Donors.', 'mhba-auction-tracker' ),
+			sprintf(
+				/* translators: %s: the post type's plural name, e.g. "Donors". */
+				__( 'Sorry, you are not allowed to view %s.', 'mhba-auction-tracker' ),
+				get_post_type_object( $this->post_type )->labels->name
+			),
 			array( 'status' => rest_authorization_required_code() )
 		);
 	}

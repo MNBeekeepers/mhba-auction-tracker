@@ -106,8 +106,11 @@ class MHBA_Auction_Items_Admin {
 				'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
 				'orderby'        => 'title',
 				'order'          => 'ASC',
-				'posts_per_page' => -1,
-				'no_found_rows'  => true,
+				'posts_per_page'         => -1,
+				// Only ID and title are used: skip the meta and term queries.
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
 			)
 		);
 		echo '<select id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '">';

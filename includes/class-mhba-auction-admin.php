@@ -28,7 +28,7 @@ class MHBA_Auction_Admin {
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
 		add_filter( 'parent_file', array( __CLASS__, 'highlight_menu' ) );
-		add_filter( 'submenu_file', array( __CLASS__, 'highlight_donors' ) );
+		add_filter( 'submenu_file', array( __CLASS__, 'highlight_catalogue_entry' ) );
 		add_filter( 'manage_edit-' . MHBA_Auction_Events::TAXONOMY . '_columns', array( __CLASS__, 'add_current_column' ) );
 		add_filter( 'manage_' . MHBA_Auction_Events::TAXONOMY . '_custom_column', array( __CLASS__, 'render_current_column' ), 10, 3 );
 	}
@@ -126,7 +126,7 @@ class MHBA_Auction_Admin {
 	 * @param string|null $submenu_file Core can pass null, so it isn't type-hinted.
 	 * @return string|null
 	 */
-	public static function highlight_donors( $submenu_file ) {
+	public static function highlight_catalogue_entry( $submenu_file ) {
 		$screen = get_current_screen();
 		if ( $screen && isset( self::post_type_urls()[ $screen->post_type ] ) ) {
 			return self::post_type_urls()[ $screen->post_type ];

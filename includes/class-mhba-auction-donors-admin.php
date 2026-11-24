@@ -5,7 +5,7 @@
  *
  * Donors use the classic edit screen rather than the block editor: a Donor is
  * a form record, not page content, and the classic screen shows plain fields
- * simply. The REST route (MHBA_Auction_REST_Donors_Controller) is unaffected.
+ * simply. The REST route (MHBA_Auction_REST_Catalogue_Controller) is unaffected.
  *
  * @package MHBA_Auction_Tracker
  */
