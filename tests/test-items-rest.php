@@ -208,6 +208,80 @@ class Test_MHBA_Auction_Items_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( 2, $this->number( $id ) );
 	}
 
+	/**
+	 * @return array<string, array{0: array<string, mixed>}>
+	 */
+	public function invalid_details(): array {
+		return array(
+			'zero quantity'             => array( array( MHBA_Auction_Items::QUANTITY => 0 ) ),
+			'negative quantity'         => array( array( MHBA_Auction_Items::QUANTITY => -2 ) ),
+			'fractional quantity'       => array( array( MHBA_Auction_Items::QUANTITY => 1.5 ) ),
+			'negative estimated value'  => array( array( MHBA_Auction_Items::ESTIMATED_VALUE => -0.01 ) ),
+			'status not pledged/received' => array( array( MHBA_Auction_Items::STATUS => 'sold' ) ),
+			'no such donor'             => array( array( MHBA_Auction_Items::DONOR => 999999 ) ),
+			'donor is not a donor'      => array( array( MHBA_Auction_Items::DONOR => 'not-a-donor-post' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider invalid_details
+	 * @param array<string, mixed> $meta
+	 */
+	public function test_an_item_with_invalid_details_is_refused( array $meta ) {
+		if ( 'not-a-donor-post' === ( $meta[ MHBA_Auction_Items::DONOR ] ?? null ) ) {
+			$meta[ MHBA_Auction_Items::DONOR ] = self::factory()->post->create();
+		}
+
+		$response = $this->create_item( 'Jar of honey', $meta );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 0, count( get_posts( array( 'post_type' => MHBA_Auction_Items::POST_TYPE, 'post_status' => 'any' ) ) ) );
+	}
+
+	public function test_an_item_needs_a_donor() {
+		$response = $this->create_item( 'Jar of honey', array( MHBA_Auction_Items::DONOR => 0 ) );
+
+		$this->assertSame( 400, $response->get_status() );
+	}
+
+	public function test_zero_estimated_value_is_allowed() {
+		$response = $this->create_item( 'Jar of honey', array( MHBA_Auction_Items::ESTIMATED_VALUE => 0 ) );
+
+		$this->assertSame( 201, $response->get_status() );
+	}
+
+	public function test_a_non_ascii_description_and_location_round_trip_intact() {
+		$response = $this->create_item( 'Brød & Honning — 2 krukker', array( MHBA_Auction_Items::LOCATION => 'Hos Åse på Søndre' ) );
+
+		$data = $this->read_item( $response->get_data()['id'] );
+		$this->assertSame( 'Brød & Honning — 2 krukker', $data['title']['raw'] );
+		$this->assertSame( 'Hos Åse på Søndre', $data['meta'][ MHBA_Auction_Items::LOCATION ] );
+	}
+
+	public function test_markup_is_stripped_from_the_description_and_location() {
+		$response = $this->create_item( '<b>Jar</b> of honey', array( MHBA_Auction_Items::LOCATION => '<script>x</script>Shed' ) );
+
+		$data = $this->read_item( $response->get_data()['id'] );
+		$this->assertSame( 'Jar of honey', $data['title']['raw'] );
+		$this->assertSame( 'Shed', $data['meta'][ MHBA_Auction_Items::LOCATION ] );
+	}
+
+	public function test_an_item_cannot_be_in_two_events() {
+		$first  = $this->create_event( '2027 Banquet' );
+		$second = $this->create_event( '2028 Banquet' );
+
+		$response = $this->create_item( 'Jar of honey', array(), array( MHBA_Auction_Events::TAXONOMY => array( $first, $second ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+	}
+
+	public function test_auction_volunteer_cannot_read_or_create_items() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => MHBA_Auction_Roles::VOLUNTEER ) ) );
+
+		$this->assertSame( 403, $this->create_item( 'Jar of honey' )->get_status() );
+		$this->assertSame( 403, $this->dispatch( 'GET', self::ROUTE )->get_status() );
+	}
+
 	public function test_an_item_with_no_event_has_no_number_until_it_gets_one() {
 		$id = $this->create_item( 'Jar of honey' )->get_data()['id'];
 		$this->assertSame( 0, $this->number( $id ) );
