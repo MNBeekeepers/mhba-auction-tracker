@@ -33,7 +33,8 @@ class MHBA_Auction_Items {
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 2 );
-		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_hand_set_number' ), 10, 2 );
+		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
+		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_description_as_plain_text' ), 10, 3 );
 	}
 
 	/**
@@ -50,6 +51,28 @@ class MHBA_Auction_Items {
 		}
 		self::put_in_current_event_if_none( (int) $post_id );
 		self::number_in_its_event( (int) $post_id );
+	}
+
+	/**
+	 * An Item saved without an Event goes into the Current Event. With no
+	 * Current Event, it's left without one until a manager picks an Event.
+	 */
+	private static function put_in_current_event_if_none( int $item_id ): void {
+		if ( self::event_id( $item_id ) ) {
+			return;
+		}
+		$current = MHBA_Auction_Events::current();
+		if ( $current ) {
+			wp_set_object_terms( $item_id, $current->term_id, MHBA_Auction_Events::TAXONOMY );
+		}
+	}
+
+	/**
+	 * The Item's Event term ID, 0 if it has none.
+	 */
+	public static function event_id( int $item_id ): int {
+		$ids = wp_get_object_terms( $item_id, MHBA_Auction_Events::TAXONOMY, array( 'fields' => 'ids' ) );
+		return is_array( $ids ) && $ids ? (int) $ids[0] : 0;
 	}
 
 	/**
@@ -100,45 +123,88 @@ class MHBA_Auction_Items {
 	}
 
 	/**
-	 * Item numbers are never typed: a REST request that sets one is refused
-	 * before anything is saved.
+	 * Why a value isn't valid for an Item detail, or null if it is. The one
+	 * rule for both REST and the edit screen.
+	 *
+	 * @param string $key   Meta key, one of fields().
+	 * @param mixed  $value The submitted value.
+	 */
+	public static function invalid_detail( string $key, $value ): ?string {
+		switch ( $key ) {
+			case self::DONOR:
+				$donor = is_numeric( $value ) ? get_post( (int) $value ) : null;
+				return $donor && MHBA_Auction_Donors::POST_TYPE === $donor->post_type && 'trash' !== $donor->post_status
+					? null
+					: __( 'Please choose one of the Donors.', 'mhba-auction-tracker' );
+			case self::QUANTITY:
+				$quantity = is_float( $value ) ? false : filter_var( $value, FILTER_VALIDATE_INT );
+				return false !== $quantity && $quantity >= 1
+					? null
+					: __( 'Quantity must be a whole number, 1 or more.', 'mhba-auction-tracker' );
+			case self::ESTIMATED_VALUE:
+				return is_numeric( $value ) && (float) $value >= 0 && is_finite( (float) $value )
+					? null
+					: __( 'Estimated value must be an amount of 0 or more.', 'mhba-auction-tracker' );
+			case self::STATUS:
+				return in_array( $value, array( self::PLEDGED, self::RECEIVED ), true )
+					? null
+					: __( 'An Item is either Pledged or Received.', 'mhba-auction-tracker' );
+		}
+		return null;
+	}
+
+	/**
+	 * Refuse a REST request with invalid Item details before anything is
+	 * saved: core saves the post before its meta, so a meta error found
+	 * later would leave a half-saved Item. A new Item needs a Donor, an
+	 * Item is in at most one Event, and Item numbers are never typed.
 	 *
 	 * @param stdClass|WP_Error $prepared_post The post about to be saved.
 	 * @param WP_REST_Request   $request       The request.
 	 * @return stdClass|WP_Error
 	 */
-	public static function reject_hand_set_number( $prepared_post, $request ) {
-		$meta = $request['meta'];
-		if ( is_array( $meta ) && array_key_exists( self::NUMBER, $meta ) ) {
-			return new WP_Error(
-				'rest_invalid_param',
-				__( 'Item numbers are assigned automatically and cannot be set.', 'mhba-auction-tracker' ),
-				array( 'status' => 400 )
-			);
+	public static function reject_invalid_request( $prepared_post, $request ) {
+		$meta = is_array( $request['meta'] ) ? $request['meta'] : array();
+		if ( empty( $prepared_post->ID ) && ! array_key_exists( self::DONOR, $meta ) ) {
+			$meta[ self::DONOR ] = 0;
 		}
-		return $prepared_post;
+
+		$message = null;
+		if ( array_key_exists( self::NUMBER, $meta ) ) {
+			$message = __( 'Item numbers are assigned automatically and cannot be set.', 'mhba-auction-tracker' );
+		} elseif ( is_array( $request[ MHBA_Auction_Events::TAXONOMY ] ) && count( $request[ MHBA_Auction_Events::TAXONOMY ] ) > 1 ) {
+			$message = __( 'An Item belongs to one Event.', 'mhba-auction-tracker' );
+		} else {
+			foreach ( $meta as $key => $value ) {
+				$message = self::invalid_detail( (string) $key, $value );
+				if ( null !== $message ) {
+					break;
+				}
+			}
+		}
+
+		if ( null === $message ) {
+			return $prepared_post;
+		}
+		return new WP_Error( 'rest_invalid_param', $message, array( 'status' => 400 ) );
 	}
 
 	/**
-	 * An Item saved without an Event goes into the Current Event. With no
-	 * Current Event, it's left without one until a manager picks an Event.
+	 * Keep the description as plain text, stored exactly as typed. Without
+	 * this, core's kses filter turns "&" into "&amp;" for users without
+	 * unfiltered_html (managers don't have it). Same approach as Donor names.
+	 *
+	 * @param array<string, mixed> $data                Slashed post data about to be saved.
+	 * @param array<string, mixed> $postarr             Slashed, sanitised post data.
+	 * @param array<string, mixed> $unsanitized_postarr Slashed post data as submitted.
+	 * @return array<string, mixed>
 	 */
-	private static function put_in_current_event_if_none( int $item_id ): void {
-		if ( self::event_id( $item_id ) ) {
-			return;
+	public static function save_description_as_plain_text( $data, $postarr, $unsanitized_postarr ): array {
+		if ( self::POST_TYPE !== ( $data['post_type'] ?? '' ) || ! isset( $unsanitized_postarr['post_title'] ) ) {
+			return $data;
 		}
-		$current = MHBA_Auction_Events::current();
-		if ( $current ) {
-			wp_set_object_terms( $item_id, $current->term_id, MHBA_Auction_Events::TAXONOMY );
-		}
-	}
-
-	/**
-	 * The Item's Event term ID, 0 if it has none.
-	 */
-	public static function event_id( int $item_id ): int {
-		$ids = wp_get_object_terms( $item_id, MHBA_Auction_Events::TAXONOMY, array( 'fields' => 'ids' ) );
-		return is_array( $ids ) && $ids ? (int) $ids[0] : 0;
+		$data['post_title'] = wp_slash( sanitize_text_field( wp_unslash( (string) $unsanitized_postarr['post_title'] ) ) );
+		return $data;
 	}
 
 	/**
@@ -150,28 +216,33 @@ class MHBA_Auction_Items {
 		return array(
 			self::DONOR           => array(
 				'label'   => __( 'Donor', 'mhba-auction-tracker' ),
-				'type'    => 'integer',
-				'default' => 0,
+				'type'     => 'integer',
+				'default'  => 0,
+				'sanitize' => 'absint',
 			),
 			self::QUANTITY        => array(
 				'label'   => __( 'Quantity', 'mhba-auction-tracker' ),
-				'type'    => 'integer',
-				'default' => 1,
+				'type'     => 'integer',
+				'default'  => 1,
+				'sanitize' => 'absint',
 			),
 			self::ESTIMATED_VALUE => array(
 				'label'   => __( 'Estimated value', 'mhba-auction-tracker' ),
-				'type'    => 'number',
-				'default' => 0,
+				'type'     => 'number',
+				'default'  => 0,
+				'sanitize' => static fn ( $value ): float => round( (float) $value, 2 ),
 			),
 			self::STATUS          => array(
 				'label'   => __( 'Pledged or Received', 'mhba-auction-tracker' ),
-				'type'    => 'string',
-				'default' => self::PLEDGED,
+				'type'     => 'string',
+				'default'  => self::PLEDGED,
+				'sanitize' => 'sanitize_key',
 			),
 			self::LOCATION        => array(
 				'label'   => __( 'Location', 'mhba-auction-tracker' ),
-				'type'    => 'string',
-				'default' => '',
+				'type'     => 'string',
+				'default'  => '',
+				'sanitize' => 'sanitize_text_field',
 			),
 		);
 	}
@@ -218,7 +289,8 @@ class MHBA_Auction_Items {
 				array(
 					'type'          => $field['type'],
 					'single'        => true,
-					'default'       => $field['default'],
+					'default'           => $field['default'],
+					'sanitize_callback' => $field['sanitize'],
 					'auth_callback' => static fn () => current_user_can( $manage ),
 					'show_in_rest'  => true,
 				)
