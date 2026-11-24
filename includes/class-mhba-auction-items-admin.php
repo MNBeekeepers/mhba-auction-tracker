@@ -34,6 +34,9 @@ class MHBA_Auction_Items_Admin {
 		add_action( 'save_post_' . $type, array( __CLASS__, 'save' ), 10, 2 );
 		add_action( 'admin_notices', array( __CLASS__, 'invalid_details_notice' ) );
 		add_filter( 'post_updated_messages', array( __CLASS__, 'updated_messages' ) );
+		add_filter( 'manage_' . $type . '_posts_columns', array( __CLASS__, 'columns' ) );
+		add_action( 'manage_' . $type . '_posts_custom_column', array( __CLASS__, 'render_column' ), 10, 2 );
+		add_action( 'restrict_manage_posts', array( __CLASS__, 'event_filter' ) );
 	}
 
 	/**
@@ -233,5 +236,83 @@ class MHBA_Auction_Items_Admin {
 			10 => __( 'Item draft updated.', 'mhba-auction-tracker' ),
 		);
 		return $messages;
+	}
+
+	/**
+	 * The Item list's columns.
+	 *
+	 * @param array<string, string> $columns
+	 * @return array<string, string>
+	 */
+	public static function columns( array $columns ): array {
+		$fields = MHBA_Auction_Items::fields();
+		return array(
+			'cb'                                => $columns['cb'] ?? '<input type="checkbox" />',
+			MHBA_Auction_Items::NUMBER          => __( 'No.', 'mhba-auction-tracker' ),
+			'title'                             => __( 'Description', 'mhba-auction-tracker' ),
+			MHBA_Auction_Items::DONOR           => $fields[ MHBA_Auction_Items::DONOR ]['label'],
+			MHBA_Auction_Items::QUANTITY        => $fields[ MHBA_Auction_Items::QUANTITY ]['label'],
+			MHBA_Auction_Items::ESTIMATED_VALUE => $fields[ MHBA_Auction_Items::ESTIMATED_VALUE ]['label'],
+			MHBA_Auction_Items::STATUS          => __( 'Status', 'mhba-auction-tracker' ),
+			MHBA_Auction_Events::TAXONOMY       => __( 'Event', 'mhba-auction-tracker' ),
+		);
+	}
+
+	/**
+	 * @param string $column  Column key.
+	 * @param int    $post_id The row's Item.
+	 */
+	public static function render_column( $column, $post_id ): void {
+		$value = static fn ( string $key ): string => (string) get_post_meta( $post_id, $key, true );
+		switch ( $column ) {
+			case MHBA_Auction_Items::NUMBER:
+				echo $value( $column ) ? esc_html( $value( $column ) ) : '—';
+				return;
+			case MHBA_Auction_Items::DONOR:
+				$donor = get_post( (int) $value( $column ) );
+				if ( $donor && MHBA_Auction_Donors::POST_TYPE === $donor->post_type ) {
+					echo '<a href="' . esc_url( (string) get_edit_post_link( $donor ) ) . '">' . esc_html( $donor->post_title ) . '</a>';
+				}
+				return;
+			case MHBA_Auction_Items::QUANTITY:
+				echo esc_html( $value( $column ) );
+				return;
+			case MHBA_Auction_Items::ESTIMATED_VALUE:
+				echo esc_html( '$' . number_format( (float) $value( $column ), 2 ) );
+				return;
+			case MHBA_Auction_Items::STATUS:
+				echo esc_html( MHBA_Auction_Items::statuses()[ $value( $column ) ] ?? '' );
+				return;
+			case MHBA_Auction_Events::TAXONOMY:
+				$event = get_term( MHBA_Auction_Items::event_id( (int) $post_id ), MHBA_Auction_Events::TAXONOMY );
+				echo $event instanceof WP_Term ? esc_html( $event->name ) : '';
+				return;
+		}
+	}
+
+	/**
+	 * An Event dropdown above the Item list. It sets the Event taxonomy's
+	 * own query var (an Event slug), which WordPress filters by in wp-admin.
+	 *
+	 * @param string $post_type The list's post type.
+	 */
+	public static function event_filter( $post_type ): void {
+		if ( MHBA_Auction_Items::POST_TYPE !== $post_type ) {
+			return;
+		}
+		$selected = isset( $_GET[ MHBA_Auction_Events::TAXONOMY ] ) ? sanitize_title( wp_unslash( $_GET[ MHBA_Auction_Events::TAXONOMY ] ) ) : '';
+		echo '<label class="screen-reader-text" for="' . esc_attr( MHBA_Auction_Events::TAXONOMY ) . '">' . esc_html__( 'Filter by Event', 'mhba-auction-tracker' ) . '</label>';
+		wp_dropdown_categories(
+			array(
+				'taxonomy'        => MHBA_Auction_Events::TAXONOMY,
+				'name'            => MHBA_Auction_Events::TAXONOMY,
+				'value_field'     => 'slug',
+				'selected'        => $selected,
+				'show_option_all' => __( 'All Events', 'mhba-auction-tracker' ),
+				'hide_empty'      => false,
+				'hide_if_empty'   => true,
+				'orderby'         => 'name',
+			)
+		);
 	}
 }
