@@ -98,4 +98,24 @@ class Test_MHBA_Auction_Items_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( 'received', $data['meta'][ MHBA_Auction_Items::STATUS ] );
 		$this->assertSame( "At Pat's house", $data['meta'][ MHBA_Auction_Items::LOCATION ] );
 	}
+
+	public function test_an_item_saved_without_an_event_goes_into_the_current_event() {
+		$current = $this->create_event( '2027 Banquet' );
+		$this->create_event( '2028 Banquet' );
+
+		$response = $this->create_item( 'Jar of honey' );
+
+		$this->assertSame( 201, $response->get_status() );
+		$this->assertSame( array( $current ), $this->read_item( $response->get_data()['id'] )[ MHBA_Auction_Events::TAXONOMY ] );
+	}
+
+	public function test_an_item_saved_with_an_event_stays_in_that_event() {
+		$this->create_event( '2027 Banquet' );
+		$chosen = $this->create_event( '2028 Banquet' );
+
+		$response = $this->create_item( 'Jar of honey', array(), array( MHBA_Auction_Events::TAXONOMY => array( $chosen ) ) );
+
+		$this->assertSame( 201, $response->get_status() );
+		$this->assertSame( array( $chosen ), $this->read_item( $response->get_data()['id'] )[ MHBA_Auction_Events::TAXONOMY ] );
+	}
 }
