@@ -34,6 +34,10 @@ _Avoid_: Donor contact (that's the per-Event relationship)
 One donated thing, or a set of identical things, catalogued with its Donor, a quantity and an estimated value for the whole quantity. A Donor's gift of different things is several Items. Each Item is either Pledged (promised) or Received (in hand).
 _Avoid_: Lot, donation, prize
 
+**Item number**:
+The number the system gives an Item, the next one within its Event. Numbers restart at 1 in each Event, are never typed and are never reused. Not the same as a Package number (`P` prefix).
+_Avoid_: Lot number, item ID
+
 **Donor contact**:
 The relationship with one Donor for one Event: who on the committee owns it, and when the Donor was asked, pledged, delivered and was thanked.
 _Avoid_: Thank-you, solicitation, outreach
