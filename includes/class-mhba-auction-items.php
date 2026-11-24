@@ -33,6 +33,7 @@ class MHBA_Auction_Items {
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'after_setup_theme', array( __CLASS__, 'support_photos' ), 100 );
+		add_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( __CLASS__, 'start_numbering' ) );
 		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 2 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_description_as_plain_text' ), 10, 3 );
@@ -65,8 +66,25 @@ class MHBA_Auction_Items {
 		if ( self::POST_TYPE !== $post->post_type || 'auto-draft' === $post->post_status ) {
 			return;
 		}
+		self::keep_one_event( (int) $post_id );
 		self::put_in_current_event_if_none( (int) $post_id );
 		self::number_in_its_event( (int) $post_id );
+	}
+
+	/**
+	 * An Item is in at most one Event. REST refuses a second one, but code
+	 * (or a screen that saves Events as tags) can add one; the Item then
+	 * stays in the Event it's numbered in, or the first if it isn't yet.
+	 */
+	private static function keep_one_event( int $item_id ): void {
+		$ids = wp_get_object_terms( $item_id, MHBA_Auction_Events::TAXONOMY, array( 'fields' => 'ids', 'orderby' => 'term_id' ) );
+		if ( ! is_array( $ids ) || count( $ids ) < 2 ) {
+			return;
+		}
+		$ids      = array_map( 'intval', $ids );
+		$numbered = (int) get_post_meta( $item_id, self::NUMBER_EVENT, true );
+		$keep     = in_array( $numbered, $ids, true ) ? $numbered : $ids[0];
+		wp_set_object_terms( $item_id, $keep, MHBA_Auction_Events::TAXONOMY );
 	}
 
 	/**
@@ -111,6 +129,14 @@ class MHBA_Auction_Items {
 	}
 
 	/**
+	 * Give a new Event its Item counter, so the counter row exists before
+	 * any Item can be saved in the Event.
+	 */
+	public static function start_numbering( int $event_id ): void {
+		add_term_meta( $event_id, self::LAST_NUMBER, 0, true );
+	}
+
+	/**
 	 * Claim the next Item number in an Event.
 	 *
 	 * Two Items saved close together never get the same number: the Event's
@@ -119,20 +145,26 @@ class MHBA_Auction_Items {
 	 * LAST_INSERT_ID() on this connection, so nothing is read from the
 	 * object cache or from an earlier query. Numbers only go up, so a
 	 * deleted Item's number is never handed out again.
+	 *
+	 * The counter row is made when the Event is created (start_numbering),
+	 * so there's no race to create it. An Event made before Items existed
+	 * gets it on its first Item.
 	 */
 	private static function claim_next_number( int $event_id ): int {
 		global $wpdb;
 
-		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->termmeta} WHERE term_id = %d AND meta_key = %s", $event_id, self::LAST_NUMBER ) ) ) {
-			add_term_meta( $event_id, self::LAST_NUMBER, 0, true );
-		}
-		$wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$wpdb->termmeta} SET meta_value = LAST_INSERT_ID( meta_value + 1 ) WHERE term_id = %d AND meta_key = %s",
-				$event_id,
-				self::LAST_NUMBER
-			)
+		$raise = $wpdb->prepare(
+			"UPDATE {$wpdb->termmeta} SET meta_value = LAST_INSERT_ID( meta_value + 1 ) WHERE term_id = %d AND meta_key = %s",
+			$event_id,
+			self::LAST_NUMBER
 		);
+		if ( 1 !== (int) $wpdb->query( $raise ) ) {
+			// No counter yet: make it, then raise it. Never read
+			// LAST_INSERT_ID() after an UPDATE that changed nothing: it
+			// would be a stale value from an earlier statement.
+			self::start_numbering( $event_id );
+			$wpdb->query( $raise );
+		}
 		$number = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' );
 		wp_cache_delete( $event_id, 'term_meta' );
 		return $number;
@@ -297,7 +329,7 @@ class MHBA_Auction_Items {
 				'show_ui'               => true,
 				'show_in_menu'          => false,
 				'show_in_rest'          => true,
-				'rest_controller_class' => 'MHBA_Auction_REST_Donors_Controller',
+				'rest_controller_class' => 'MHBA_Auction_REST_Catalogue_Controller',
 				'supports'              => array( 'title', 'custom-fields', 'thumbnail' ),
 				'taxonomies'            => array( MHBA_Auction_Events::TAXONOMY ),
 				'capabilities'          => array(

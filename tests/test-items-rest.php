@@ -291,4 +291,46 @@ class Test_MHBA_Auction_Items_REST extends WP_Test_REST_TestCase {
 
 		$this->assertSame( 1, $this->number( $id ) );
 	}
+
+	public function test_a_refused_read_talks_about_items() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => MHBA_Auction_Roles::VOLUNTEER ) ) );
+
+		$this->assertStringContainsString( 'Items', $this->dispatch( 'GET', self::ROUTE )->as_error()->get_error_message() );
+	}
+
+	/**
+	 * Quick edit and bulk edit save Events as typed tags, so they could put
+	 * an Item in several. An Item keeps only the Event it's numbered in.
+	 */
+	public function test_an_item_given_a_second_event_outside_rest_stays_in_the_event_it_is_numbered_in() {
+		$first  = $this->create_event( '2027 Banquet' );
+		$second = $this->create_event( '2028 Banquet' );
+		$id     = $this->create_item( 'Jar of honey', array(), array( MHBA_Auction_Events::TAXONOMY => array( $second ) ) )->get_data()['id'];
+
+		wp_update_post(
+			array(
+				'ID'        => $id,
+				'tax_input' => array( MHBA_Auction_Events::TAXONOMY => array( $first, $second ) ),
+			)
+		);
+
+		$this->assertSame( array( $second ), wp_get_object_terms( $id, MHBA_Auction_Events::TAXONOMY, array( 'fields' => 'ids' ) ) );
+		$this->assertSame( 1, $this->number( $id ) );
+	}
+
+	public function test_events_are_not_offered_in_quick_edit() {
+		$this->assertFalse( get_taxonomy( MHBA_Auction_Events::TAXONOMY )->show_in_quick_edit );
+	}
+
+	/**
+	 * An Event made before Items existed (plugin 0.1.0 before this release)
+	 * has no Item counter yet; its Items are still numbered from 1.
+	 */
+	public function test_items_in_an_event_made_before_items_existed_are_numbered_from_1() {
+		remove_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( 'MHBA_Auction_Items', 'start_numbering' ) );
+		$this->create_event( '2027 Banquet' );
+		add_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( 'MHBA_Auction_Items', 'start_numbering' ) );
+
+		$this->assertSame( array( 1, 2 ), array( $this->number_of_new_item(), $this->number_of_new_item() ) );
+	}
 }
