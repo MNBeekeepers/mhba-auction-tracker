@@ -32,9 +32,25 @@ class MHBA_Auction_Items {
 
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
+		add_action( 'after_setup_theme', array( __CLASS__, 'support_photos' ), 100 );
 		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 2 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_description_as_plain_text' ), 10, 3 );
+	}
+
+	/**
+	 * Item photos are featured images, which WordPress only offers when the
+	 * theme supports post thumbnails for that post type. Add Items to the
+	 * theme's support without narrowing it: support for every post type is
+	 * left as it is, and a list of post types gets Items added to it.
+	 */
+	public static function support_photos(): void {
+		$support = get_theme_support( 'post-thumbnails' );
+		if ( true === $support ) {
+			return;
+		}
+		$types = is_array( $support ) && isset( $support[0] ) && is_array( $support[0] ) ? $support[0] : array();
+		add_theme_support( 'post-thumbnails', array_values( array_unique( array_merge( $types, array( self::POST_TYPE ) ) ) ) );
 	}
 
 	/**
@@ -267,14 +283,22 @@ class MHBA_Auction_Items {
 			array(
 				'labels'                => array(
 					'name'          => __( 'Items', 'mhba-auction-tracker' ),
-					'singular_name' => __( 'Item', 'mhba-auction-tracker' ),
+					'singular_name'         => __( 'Item', 'mhba-auction-tracker' ),
+					'add_new_item'          => __( 'Add Item', 'mhba-auction-tracker' ),
+					'edit_item'             => __( 'Edit Item', 'mhba-auction-tracker' ),
+					'search_items'          => __( 'Search Items', 'mhba-auction-tracker' ),
+					'not_found'             => __( 'No Items found.', 'mhba-auction-tracker' ),
+					'featured_image'        => __( 'Photo', 'mhba-auction-tracker' ),
+					'set_featured_image'    => __( 'Set photo', 'mhba-auction-tracker' ),
+					'remove_featured_image' => __( 'Remove photo', 'mhba-auction-tracker' ),
+					'use_featured_image'    => __( 'Use as photo', 'mhba-auction-tracker' ),
 				),
 				'public'                => false,
 				'show_ui'               => true,
 				'show_in_menu'          => false,
 				'show_in_rest'          => true,
 				'rest_controller_class' => 'MHBA_Auction_REST_Donors_Controller',
-				'supports'              => array( 'title', 'custom-fields' ),
+				'supports'              => array( 'title', 'custom-fields', 'thumbnail' ),
 				'taxonomies'            => array( MHBA_Auction_Events::TAXONOMY ),
 				'capabilities'          => array(
 					'edit_posts'             => $manage,

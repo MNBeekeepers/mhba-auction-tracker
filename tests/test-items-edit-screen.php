@@ -142,4 +142,29 @@ class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'name="' . MHBA_Auction_Items::NUMBER . '"', $html );
 		$this->assertStringContainsString( 'Example Apiary', $html );
 	}
+
+	public function test_an_item_can_have_a_photo() {
+		$photo = self::factory()->attachment->create_object( 'mittens.jpg', $this->item_id, array( 'post_mime_type' => 'image/jpeg' ) );
+
+		$this->submit_edit_form( $this->valid_fields() + array( '_thumbnail_id' => (string) $photo ) );
+
+		$this->assertSame( $photo, get_post_thumbnail_id( $this->item_id ) );
+		$this->assertTrue( current_theme_supports( 'post-thumbnails', MHBA_Auction_Items::POST_TYPE ) );
+	}
+
+	public function test_photos_are_offered_on_a_theme_with_thumbnails_only_for_some_post_types_without_dropping_them() {
+		$before = get_theme_support( 'post-thumbnails' );
+		remove_theme_support( 'post-thumbnails' );
+		add_theme_support( 'post-thumbnails', array( 'post' ) );
+
+		MHBA_Auction_Items::support_photos();
+
+		$this->assertTrue( current_theme_supports( 'post-thumbnails', MHBA_Auction_Items::POST_TYPE ) );
+		$this->assertTrue( current_theme_supports( 'post-thumbnails', 'post' ) );
+		$this->assertFalse( current_theme_supports( 'post-thumbnails', 'page' ) );
+		remove_theme_support( 'post-thumbnails' );
+		if ( $before ) {
+			add_theme_support( 'post-thumbnails', ...( true === $before ? array() : $before ) );
+		}
+	}
 }

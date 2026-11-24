@@ -19,7 +19,7 @@ class MHBA_Auction_Roles {
 	const VOLUNTEER = 'mhba_auction_volunteer';
 
 	/** Bump whenever a role's capabilities change, so sites pick it up. */
-	const VERSION = 1;
+	const VERSION = 2;
 
 	/** Option recording which VERSION of the roles this site has installed. */
 	const VERSION_OPTION = 'mhba_auction_roles_version';
@@ -47,7 +47,11 @@ class MHBA_Auction_Roles {
 			MHBA_Auction_Capabilities::RUN_EVENT => true,
 		);
 		// A manager can do everything a volunteer can, plus the catalogue.
-		$manager_caps = $volunteer_caps + array( MHBA_Auction_Capabilities::MANAGE => true );
+		// upload_files lets them add Item photos through the Media Library.
+		$manager_caps = $volunteer_caps + array(
+			MHBA_Auction_Capabilities::MANAGE => true,
+			'upload_files'                    => true,
+		);
 
 		self::reset_role( self::MANAGER, __( 'Auction manager', 'mhba-auction-tracker' ), $manager_caps );
 		self::reset_role( self::VOLUNTEER, __( 'Auction volunteer', 'mhba-auction-tracker' ), $volunteer_caps );
