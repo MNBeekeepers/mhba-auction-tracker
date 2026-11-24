@@ -18,12 +18,22 @@ class MHBA_Auction_Items {
 	const STATUS          = 'mhba_auction_status';
 	const LOCATION        = 'mhba_auction_location';
 
+	/** The Item number: system-assigned, unique within the Item's Event. */
+	const NUMBER = 'mhba_auction_item_number';
+
+	/** The Event the Item number was assigned in (protected meta, not shown). */
+	const NUMBER_EVENT = '_mhba_auction_item_number_event';
+
+	/** Event term meta: the last Item number handed out in that Event. */
+	const LAST_NUMBER = 'mhba_auction_last_item_number';
+
 	const PLEDGED  = 'pledged';
 	const RECEIVED = 'received';
 
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 2 );
+		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_hand_set_number' ), 10, 2 );
 	}
 
 	/**
@@ -39,6 +49,74 @@ class MHBA_Auction_Items {
 			return;
 		}
 		self::put_in_current_event_if_none( (int) $post_id );
+		self::number_in_its_event( (int) $post_id );
+	}
+
+	/**
+	 * Give the Item the next number in its Event, unless it already has a
+	 * number from that Event. An Item moved to another Event gets that
+	 * Event's next number; one with no Event has no number (0).
+	 */
+	private static function number_in_its_event( int $item_id ): void {
+		$event_id = self::event_id( $item_id );
+		if ( ! $event_id ) {
+			delete_post_meta( $item_id, self::NUMBER );
+			delete_post_meta( $item_id, self::NUMBER_EVENT );
+			return;
+		}
+		if ( (int) get_post_meta( $item_id, self::NUMBER_EVENT, true ) === $event_id ) {
+			return;
+		}
+		update_post_meta( $item_id, self::NUMBER, self::claim_next_number( $event_id ) );
+		update_post_meta( $item_id, self::NUMBER_EVENT, $event_id );
+	}
+
+	/**
+	 * Claim the next Item number in an Event.
+	 *
+	 * Two Items saved close together never get the same number: the Event's
+	 * counter is read and raised in one UPDATE, which the database runs one
+	 * at a time per row, and the claimed value comes back through
+	 * LAST_INSERT_ID() on this connection, so nothing is read from the
+	 * object cache or from an earlier query. Numbers only go up, so a
+	 * deleted Item's number is never handed out again.
+	 */
+	private static function claim_next_number( int $event_id ): int {
+		global $wpdb;
+
+		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->termmeta} WHERE term_id = %d AND meta_key = %s", $event_id, self::LAST_NUMBER ) ) ) {
+			add_term_meta( $event_id, self::LAST_NUMBER, 0, true );
+		}
+		$wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->termmeta} SET meta_value = LAST_INSERT_ID( meta_value + 1 ) WHERE term_id = %d AND meta_key = %s",
+				$event_id,
+				self::LAST_NUMBER
+			)
+		);
+		$number = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' );
+		wp_cache_delete( $event_id, 'term_meta' );
+		return $number;
+	}
+
+	/**
+	 * Item numbers are never typed: a REST request that sets one is refused
+	 * before anything is saved.
+	 *
+	 * @param stdClass|WP_Error $prepared_post The post about to be saved.
+	 * @param WP_REST_Request   $request       The request.
+	 * @return stdClass|WP_Error
+	 */
+	public static function reject_hand_set_number( $prepared_post, $request ) {
+		$meta = $request['meta'];
+		if ( is_array( $meta ) && array_key_exists( self::NUMBER, $meta ) ) {
+			return new WP_Error(
+				'rest_invalid_param',
+				__( 'Item numbers are assigned automatically and cannot be set.', 'mhba-auction-tracker' ),
+				array( 'status' => 400 )
+			);
+		}
+		return $prepared_post;
 	}
 
 	/**
@@ -146,5 +224,18 @@ class MHBA_Auction_Items {
 				)
 			);
 		}
+
+		register_post_meta(
+			self::POST_TYPE,
+			self::NUMBER,
+			array(
+				'type'          => 'integer',
+				'single'        => true,
+				'default'       => 0,
+				// Only this class writes it (update_post_meta skips this check).
+				'auth_callback' => '__return_false',
+				'show_in_rest'  => true,
+			)
+		);
 	}
 }

@@ -118,4 +118,103 @@ class Test_MHBA_Auction_Items_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( 201, $response->get_status() );
 		$this->assertSame( array( $chosen ), $this->read_item( $response->get_data()['id'] )[ MHBA_Auction_Events::TAXONOMY ] );
 	}
+
+	/**
+	 * @param array<string, mixed> $extra Other request fields (e.g. the Event).
+	 */
+	private function number_of_new_item( array $extra = array() ): int {
+		$response = $this->create_item( 'Jar of honey', array(), $extra );
+		$this->assertSame( 201, $response->get_status() );
+		return $this->number( $response->get_data()['id'] );
+	}
+
+	private function number( int $item_id ): int {
+		return $this->read_item( $item_id )['meta'][ MHBA_Auction_Items::NUMBER ];
+	}
+
+	public function test_items_are_numbered_from_1_within_their_event() {
+		$this->create_event( '2027 Banquet' );
+
+		$this->assertSame( array( 1, 2, 3 ), array( $this->number_of_new_item(), $this->number_of_new_item(), $this->number_of_new_item() ) );
+	}
+
+	public function test_numbering_restarts_in_each_event() {
+		$first  = $this->create_event( '2027 Banquet' );
+		$second = $this->create_event( '2028 Banquet' );
+
+		$this->number_of_new_item( array( MHBA_Auction_Events::TAXONOMY => array( $first ) ) );
+		$this->number_of_new_item( array( MHBA_Auction_Events::TAXONOMY => array( $first ) ) );
+
+		$this->assertSame( 1, $this->number_of_new_item( array( MHBA_Auction_Events::TAXONOMY => array( $second ) ) ) );
+		$this->assertSame( 3, $this->number_of_new_item( array( MHBA_Auction_Events::TAXONOMY => array( $first ) ) ) );
+	}
+
+	public function test_editing_an_item_keeps_its_number() {
+		$this->create_event( '2027 Banquet' );
+		$this->number_of_new_item();
+		$id = $this->create_item( 'Jar of honey' )->get_data()['id'];
+
+		$this->dispatch( 'POST', self::ROUTE . '/' . $id, array( 'title' => 'Two jars of honey' ) );
+
+		$this->assertSame( 2, $this->number( $id ) );
+	}
+
+	public function test_an_item_number_cannot_be_set_by_hand() {
+		$this->create_event( '2027 Banquet' );
+		$id = $this->create_item( 'Jar of honey' )->get_data()['id'];
+
+		$response = $this->dispatch( 'POST', self::ROUTE . '/' . $id, array( 'meta' => array( MHBA_Auction_Items::NUMBER => 99 ) ) );
+
+		$this->assertGreaterThanOrEqual( 400, $response->get_status() );
+		$this->assertSame( 1, $this->number( $id ) );
+	}
+
+	public function test_a_deleted_items_number_is_not_reused() {
+		$this->create_event( '2027 Banquet' );
+		$this->number_of_new_item();
+		$last = $this->create_item( 'Jar of honey' )->get_data()['id'];
+
+		$this->dispatch( 'DELETE', self::ROUTE . '/' . $last, array( 'force' => true ) );
+
+		$this->assertSame( 3, $this->number_of_new_item() );
+	}
+
+	/**
+	 * Two Items saved close together: another request numbers an Item after
+	 * this one last looked at the Event. Simulated by giving this process's
+	 * object cache (Redis on production) the Event's details from before the
+	 * other request. The number must still be new.
+	 */
+	public function test_an_item_saved_just_after_another_request_numbered_one_gets_a_different_number() {
+		$event = $this->create_event( '2027 Banquet' );
+		$this->number_of_new_item();
+		get_term_meta( $event );
+		$stale = wp_cache_get( $event, 'term_meta' );
+
+		$this->number_of_new_item(); // The other request.
+		wp_cache_set( $event, $stale, 'term_meta' );
+
+		$this->assertSame( 3, $this->number_of_new_item() );
+	}
+
+	public function test_an_item_moved_to_another_event_gets_that_events_next_number() {
+		$first  = $this->create_event( '2027 Banquet' );
+		$second = $this->create_event( '2028 Banquet' );
+		$this->number_of_new_item( array( MHBA_Auction_Events::TAXONOMY => array( $second ) ) );
+		$id = $this->create_item( 'Jar of honey', array(), array( MHBA_Auction_Events::TAXONOMY => array( $first ) ) )->get_data()['id'];
+
+		$this->dispatch( 'POST', self::ROUTE . '/' . $id, array( MHBA_Auction_Events::TAXONOMY => array( $second ) ) );
+
+		$this->assertSame( 2, $this->number( $id ) );
+	}
+
+	public function test_an_item_with_no_event_has_no_number_until_it_gets_one() {
+		$id = $this->create_item( 'Jar of honey' )->get_data()['id'];
+		$this->assertSame( 0, $this->number( $id ) );
+
+		$event = $this->create_event( '2027 Banquet' );
+		$this->dispatch( 'POST', self::ROUTE . '/' . $id, array( MHBA_Auction_Events::TAXONOMY => array( $event ) ) );
+
+		$this->assertSame( 1, $this->number( $id ) );
+	}
 }
