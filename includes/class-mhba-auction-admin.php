@@ -2,7 +2,7 @@
 /**
  * The Auction admin menu.
  *
- * Events use WordPress's own term screen (edit-tags.php) and Donors its own
+ * Events use WordPress's own term screen (edit-tags.php) and Items and Donors its own
  * post screens (edit.php, post.php); the menu just links to them, keeps the
  * right entry highlighted while they're open, and adds a column marking the
  * Current Event. Auction → Settings is MHBA_Auction_Settings.
@@ -47,6 +47,11 @@ class MHBA_Auction_Admin {
 		return 'edit.php?post_type=' . MHBA_Auction_Donors::POST_TYPE;
 	}
 
+	/** The Item list, relative to wp-admin; added to the menu like Donors. */
+	public static function items_url(): string {
+		return 'edit.php?post_type=' . MHBA_Auction_Items::POST_TYPE;
+	}
+
 	public static function register_menu(): void {
 		add_menu_page(
 			__( 'Auction', 'mhba-auction-tracker' ),
@@ -63,6 +68,13 @@ class MHBA_Auction_Admin {
 			__( 'Events', 'mhba-auction-tracker' ),
 			MHBA_Auction_Capabilities::MANAGE,
 			self::events_url()
+		);
+		add_submenu_page(
+			self::MENU,
+			__( 'Items', 'mhba-auction-tracker' ),
+			__( 'Items', 'mhba-auction-tracker' ),
+			MHBA_Auction_Capabilities::MANAGE,
+			self::items_url()
 		);
 		add_submenu_page(
 			self::MENU,
@@ -90,22 +102,34 @@ class MHBA_Auction_Admin {
 	 */
 	public static function highlight_menu( $parent_file ) {
 		$screen = get_current_screen();
-		if ( $screen && ( MHBA_Auction_Events::TAXONOMY === $screen->taxonomy || MHBA_Auction_Donors::POST_TYPE === $screen->post_type ) ) {
+		if ( $screen && ( MHBA_Auction_Events::TAXONOMY === $screen->taxonomy || isset( self::post_type_urls()[ $screen->post_type ] ) ) ) {
 			return self::MENU;
 		}
 		return $parent_file;
 	}
 
 	/**
-	 * Keep Auction → Donors highlighted while adding or editing a Donor.
+	 * The catalogue post types the menu links to, and their list URLs.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function post_type_urls(): array {
+		return array(
+			MHBA_Auction_Items::POST_TYPE  => self::items_url(),
+			MHBA_Auction_Donors::POST_TYPE => self::donors_url(),
+		);
+	}
+
+	/**
+	 * Keep Auction → Items or Donors highlighted while adding or editing one.
 	 *
 	 * @param string|null $submenu_file Core can pass null, so it isn't type-hinted.
 	 * @return string|null
 	 */
 	public static function highlight_donors( $submenu_file ) {
 		$screen = get_current_screen();
-		if ( $screen && MHBA_Auction_Donors::POST_TYPE === $screen->post_type ) {
-			return self::donors_url();
+		if ( $screen && isset( self::post_type_urls()[ $screen->post_type ] ) ) {
+			return self::post_type_urls()[ $screen->post_type ];
 		}
 		return $submenu_file;
 	}
