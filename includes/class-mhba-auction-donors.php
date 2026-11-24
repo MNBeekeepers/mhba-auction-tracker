@@ -1,0 +1,211 @@
+<?php
+/**
+ * Donors: a non-public custom post type (ADR-0001). The post title is the
+ * Donor's name; the contact details are post meta. Donors aren't tied to an
+ * Event, so they carry over from one year to the next.
+ *
+ * @package MHBA_Auction_Tracker
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class MHBA_Auction_Donors {
+
+	const POST_TYPE = 'mhba_auction_donor';
+
+	const ORGANISATION   = 'mhba_auction_organisation';
+	const CONTACT_PERSON = 'mhba_auction_contact_person';
+	const EMAIL          = 'mhba_auction_email';
+	const PHONE          = 'mhba_auction_phone';
+	const ADDRESS        = 'mhba_auction_address';
+	const NOTES          = 'mhba_auction_notes';
+
+	public static function init(): void {
+		add_action( 'init', array( __CLASS__, 'register' ) );
+		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_name_as_plain_text' ), 10, 3 );
+		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_email' ), 10, 2 );
+		add_filter( 'posts_search', array( __CLASS__, 'search_contact_details' ), 10, 2 );
+	}
+
+	/**
+	 * Searching Donors (the Donor list, REST ?search=) matches every search
+	 * word against the name, organisation, contact person or email, instead
+	 * of core's title and content.
+	 *
+	 * @param string   $search The search SQL core built ('' if not searching).
+	 * @param WP_Query $query  The query.
+	 */
+	public static function search_contact_details( $search, $query ): string {
+		$terms = (array) $query->get( 'search_terms' );
+		if ( '' === $search || ! $terms || array( self::POST_TYPE ) !== (array) $query->get( 'post_type' ) ) {
+			return (string) $search;
+		}
+
+		global $wpdb;
+		$clauses = array();
+		foreach ( $terms as $term ) {
+			$like      = '%' . $wpdb->esc_like( (string) $term ) . '%';
+			$clauses[] = $wpdb->prepare(
+				"({$wpdb->posts}.post_title LIKE %s OR EXISTS (
+					SELECT 1 FROM {$wpdb->postmeta} AS donor_meta
+					WHERE donor_meta.post_id = {$wpdb->posts}.ID
+					AND donor_meta.meta_key IN (%s, %s, %s)
+					AND donor_meta.meta_value LIKE %s
+				))",
+				$like,
+				self::ORGANISATION,
+				self::CONTACT_PERSON,
+				self::EMAIL,
+				$like
+			);
+		}
+		return ' AND (' . implode( ' AND ', $clauses ) . ') ';
+	}
+
+	/**
+	 * Email is optional, but if given it must be an email address.
+	 */
+	public static function is_valid_email( string $email ): bool {
+		return '' === $email || false !== is_email( $email );
+	}
+
+	/**
+	 * Core saves a post before its meta, so a bad email in the meta would
+	 * still leave a new Donor behind. Refuse the whole request up front.
+	 *
+	 * @param stdClass|WP_Error $prepared_post The post about to be saved.
+	 * @param WP_REST_Request   $request       The request.
+	 * @return stdClass|WP_Error
+	 */
+	public static function reject_invalid_email( $prepared_post, $request ) {
+		$meta = $request['meta'];
+		if ( is_array( $meta ) && isset( $meta[ self::EMAIL ] ) && ! self::is_valid_email( (string) $meta[ self::EMAIL ] ) ) {
+			return new WP_Error(
+				'rest_invalid_param',
+				__( 'The Donor email is not a valid email address.', 'mhba-auction-tracker' ),
+				array( 'status' => 400 )
+			);
+		}
+		return $prepared_post;
+	}
+
+	/**
+	 * A Donor's name is plain text, not HTML. Without unfiltered_html (which
+	 * Auction managers don't have), WordPress runs post titles through its
+	 * HTML filter, turning "Brød & Honning" into "Brød &amp; Honning". Store
+	 * the name stripped of tags instead; it's escaped wherever it's shown.
+	 *
+	 * @param array<string, mixed> $data                Slashed, sanitised post data.
+	 * @param array<string, mixed> $postarr             Slashed, sanitised post array.
+	 * @param array<string, mixed> $unsanitized_postarr Slashed post array as passed in.
+	 * @return array<string, mixed>
+	 */
+	public static function save_name_as_plain_text( $data, $postarr, $unsanitized_postarr ) {
+		if ( self::POST_TYPE !== ( $data['post_type'] ?? '' ) || ! isset( $unsanitized_postarr['post_title'] ) ) {
+			return $data;
+		}
+		$name               = sanitize_text_field( wp_unslash( (string) $unsanitized_postarr['post_title'] ) );
+		$data['post_title'] = wp_slash( $name );
+		return $data;
+	}
+
+	/**
+	 * Each contact detail, by meta key: its label, the edit screen's input
+	 * type, and how it's sanitised. The one place to add a detail.
+	 *
+	 * @return array<string, array{label: string, input: string, sanitize: callable}>
+	 */
+	public static function fields(): array {
+		return array(
+			self::ORGANISATION   => array(
+				'label'    => __( 'Organisation', 'mhba-auction-tracker' ),
+				'input'    => 'text',
+				'sanitize' => 'sanitize_text_field',
+			),
+			self::CONTACT_PERSON => array(
+				'label'    => __( 'Contact person', 'mhba-auction-tracker' ),
+				'input'    => 'text',
+				'sanitize' => 'sanitize_text_field',
+			),
+			self::EMAIL          => array(
+				'label'    => __( 'Email', 'mhba-auction-tracker' ),
+				'input'    => 'email',
+				'sanitize' => 'sanitize_email',
+			),
+			self::PHONE          => array(
+				'label'    => __( 'Phone', 'mhba-auction-tracker' ),
+				'input'    => 'tel',
+				'sanitize' => 'sanitize_text_field',
+			),
+			self::ADDRESS        => array(
+				'label'    => __( 'Address', 'mhba-auction-tracker' ),
+				'input'    => 'textarea',
+				'sanitize' => 'sanitize_textarea_field',
+			),
+			self::NOTES          => array(
+				'label'    => __( 'Notes', 'mhba-auction-tracker' ),
+				'input'    => 'textarea',
+				'sanitize' => 'sanitize_textarea_field',
+			),
+		);
+	}
+
+	public static function register(): void {
+		$manage = MHBA_Auction_Capabilities::MANAGE;
+
+		register_post_type(
+			self::POST_TYPE,
+			array(
+				'labels'       => array(
+					'name'               => __( 'Donors', 'mhba-auction-tracker' ),
+					'singular_name'      => __( 'Donor', 'mhba-auction-tracker' ),
+					'add_new'            => __( 'Add Donor', 'mhba-auction-tracker' ),
+					'add_new_item'       => __( 'Add Donor', 'mhba-auction-tracker' ),
+					'edit_item'          => __( 'Edit Donor', 'mhba-auction-tracker' ),
+					'new_item'           => __( 'New Donor', 'mhba-auction-tracker' ),
+					'search_items'       => __( 'Search Donors', 'mhba-auction-tracker' ),
+					'not_found'          => __( 'No Donors found.', 'mhba-auction-tracker' ),
+					'not_found_in_trash' => __( 'No Donors found in Trash.', 'mhba-auction-tracker' ),
+					'all_items'          => __( 'Donors', 'mhba-auction-tracker' ),
+				),
+				'public'       => false,
+				'show_ui'      => true,
+				'show_in_menu' => false,
+				'show_in_rest'          => true,
+				'rest_controller_class' => 'MHBA_Auction_REST_Donors_Controller',
+				'supports'     => array( 'title', 'custom-fields' ),
+				// Every Donor capability is the one manage capability.
+				'capabilities' => array(
+					'edit_posts'             => $manage,
+					'edit_others_posts'      => $manage,
+					'edit_private_posts'     => $manage,
+					'edit_published_posts'   => $manage,
+					'publish_posts'          => $manage,
+					'read_private_posts'     => $manage,
+					'delete_posts'           => $manage,
+					'delete_others_posts'    => $manage,
+					'delete_private_posts'   => $manage,
+					'delete_published_posts' => $manage,
+					'create_posts'           => $manage,
+					'read'                   => $manage,
+				),
+				'map_meta_cap' => true,
+			)
+		);
+
+		foreach ( self::fields() as $key => $field ) {
+			register_post_meta(
+				self::POST_TYPE,
+				$key,
+				array(
+					'type'              => 'string',
+					'single'            => true,
+					'default'           => '',
+					'sanitize_callback' => $field['sanitize'],
+					'auth_callback'     => static fn () => current_user_can( $manage ),
+					'show_in_rest'      => true,
+				)
+			);
+		}
+	}
+}
