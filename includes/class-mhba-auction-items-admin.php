@@ -1,0 +1,237 @@
+<?php
+/**
+ * The Item screens in wp-admin: WordPress's own list (edit.php) and edit
+ * screen (post.php), with an Item details box. The post title is the
+ * Item's description; the photo is the post's featured image.
+ *
+ * Like Donors, Items use the classic edit screen: an Item is a form record,
+ * not page content.
+ *
+ * @package MHBA_Auction_Tracker
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class MHBA_Auction_Items_Admin {
+
+	const NONCE_ACTION = 'mhba_auction_save_item';
+	const NONCE_FIELD  = 'mhba_auction_item_nonce';
+
+	/** The Event select in the Item details box. */
+	const EVENT_FIELD = 'mhba_auction_item_event';
+
+	/** Query arg listing the details that weren't saved because they were invalid. */
+	const INVALID_ARG = 'mhba_auction_invalid';
+
+	/** @var string[] Details refused on this save, for the redirect. */
+	private static array $invalid = array();
+
+	public static function init(): void {
+		$type = MHBA_Auction_Items::POST_TYPE;
+		add_filter( 'use_block_editor_for_post_type', array( __CLASS__, 'use_classic_editor' ), 10, 2 );
+		add_filter( 'enter_title_here', array( __CLASS__, 'description_placeholder' ), 10, 2 );
+		add_action( 'add_meta_boxes_' . $type, array( __CLASS__, 'add_meta_boxes' ) );
+		add_action( 'save_post_' . $type, array( __CLASS__, 'save' ), 10, 2 );
+		add_action( 'admin_notices', array( __CLASS__, 'invalid_details_notice' ) );
+		add_filter( 'post_updated_messages', array( __CLASS__, 'updated_messages' ) );
+	}
+
+	/**
+	 * @param bool   $use_block_editor Whether to use the block editor.
+	 * @param string $post_type        The post type.
+	 */
+	public static function use_classic_editor( $use_block_editor, $post_type ): bool {
+		return MHBA_Auction_Items::POST_TYPE === $post_type ? false : (bool) $use_block_editor;
+	}
+
+	/**
+	 * @param string  $placeholder The title field's placeholder.
+	 * @param WP_Post $post        The post being edited.
+	 */
+	public static function description_placeholder( $placeholder, $post ): string {
+		if ( $post instanceof WP_Post && MHBA_Auction_Items::POST_TYPE === $post->post_type ) {
+			return __( 'Item description', 'mhba-auction-tracker' );
+		}
+		return (string) $placeholder;
+	}
+
+	/**
+	 * Add the Item details box. Core's Custom Fields box would show the same
+	 * meta raw (and let the Item number be typed), so it's removed.
+	 */
+	public static function add_meta_boxes(): void {
+		remove_meta_box( 'postcustom', MHBA_Auction_Items::POST_TYPE, 'normal' );
+		add_meta_box(
+			'mhba_auction_item_details',
+			__( 'Item details', 'mhba-auction-tracker' ),
+			array( __CLASS__, 'render_meta_box' ),
+			MHBA_Auction_Items::POST_TYPE,
+			'normal',
+			'high'
+		);
+	}
+
+	public static function render_meta_box( WP_Post $post ): void {
+		wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );
+		$fields = MHBA_Auction_Items::fields();
+		$value  = static fn ( string $key ): string => (string) get_post_meta( $post->ID, $key, true );
+		$number = (int) $value( MHBA_Auction_Items::NUMBER );
+
+		echo '<table class="form-table" role="presentation"><tbody>';
+
+		self::row_start( '', __( 'Item number', 'mhba-auction-tracker' ) );
+		echo $number
+			? '<strong>' . esc_html( (string) $number ) . '</strong>'
+			: '<em>' . esc_html__( 'Assigned when the Item is saved in an Event.', 'mhba-auction-tracker' ) . '</em>';
+		echo '</td></tr>';
+
+		self::row_start( self::EVENT_FIELD, __( 'Event', 'mhba-auction-tracker' ) );
+		$event_id = MHBA_Auction_Items::event_id( $post->ID );
+		$events   = get_terms( array( 'taxonomy' => MHBA_Auction_Events::TAXONOMY, 'hide_empty' => false ) );
+		echo '<select id="' . esc_attr( self::EVENT_FIELD ) . '" name="' . esc_attr( self::EVENT_FIELD ) . '">';
+		echo '<option value="">' . esc_html__( '— Current Event —', 'mhba-auction-tracker' ) . '</option>';
+		foreach ( is_array( $events ) ? $events : array() as $event ) {
+			echo '<option value="' . esc_attr( (string) $event->term_id ) . '"' . selected( $event_id, $event->term_id, false ) . '>' . esc_html( $event->name ) . '</option>';
+		}
+		echo '</select></td></tr>';
+
+		$key = MHBA_Auction_Items::DONOR;
+		self::row_start( $key, $fields[ $key ]['label'] );
+		$donors = get_posts(
+			array(
+				'post_type'      => MHBA_Auction_Donors::POST_TYPE,
+				'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+				'posts_per_page' => -1,
+				'no_found_rows'  => true,
+			)
+		);
+		echo '<select id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '">';
+		echo '<option value="">' . esc_html__( '— Choose a Donor —', 'mhba-auction-tracker' ) . '</option>';
+		foreach ( $donors as $donor ) {
+			echo '<option value="' . esc_attr( (string) $donor->ID ) . '"' . selected( (int) $value( $key ), $donor->ID, false ) . '>' . esc_html( $donor->post_title ) . '</option>';
+		}
+		echo '</select> <a href="' . esc_url( admin_url( 'post-new.php?post_type=' . MHBA_Auction_Donors::POST_TYPE ) ) . '">' . esc_html__( 'Add a Donor', 'mhba-auction-tracker' ) . '</a></td></tr>';
+
+		$key = MHBA_Auction_Items::QUANTITY;
+		self::row_start( $key, $fields[ $key ]['label'] );
+		echo '<input class="small-text" type="number" min="1" step="1" required id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value( $key ) ) . '" /></td></tr>';
+
+		$key = MHBA_Auction_Items::ESTIMATED_VALUE;
+		self::row_start( $key, __( 'Estimated value ($, whole quantity)', 'mhba-auction-tracker' ) );
+		echo '<input class="regular-text" type="number" min="0" step="0.01" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value( $key ) ) . '" /></td></tr>';
+
+		$key = MHBA_Auction_Items::STATUS;
+		self::row_start( '', $fields[ $key ]['label'] );
+		foreach ( MHBA_Auction_Items::statuses() as $status => $label ) {
+			echo '<label><input type="radio" name="' . esc_attr( $key ) . '" value="' . esc_attr( $status ) . '"' . checked( $value( $key ), $status, false ) . ' /> ' . esc_html( $label ) . '</label><br />';
+		}
+		echo '</td></tr>';
+
+		$key = MHBA_Auction_Items::LOCATION;
+		self::row_start( $key, __( 'Where it is now', 'mhba-auction-tracker' ) );
+		echo '<input class="regular-text" type="text" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value( $key ) ) . '" /></td></tr>';
+
+		echo '</tbody></table>';
+	}
+
+	private static function row_start( string $for, string $label ): void {
+		echo '<tr><th scope="row">';
+		echo $for ? '<label for="' . esc_attr( $for ) . '">' . esc_html( $label ) . '</label>' : esc_html( $label );
+		echo '</th><td>';
+	}
+
+	/**
+	 * Save the Item details box. Runs only for a real submit of the edit
+	 * form (nonce present and valid) by someone allowed to edit this Item.
+	 * Invalid details aren't saved (the previous value is kept) and a notice
+	 * says which. The Item number isn't a form field and is never read here.
+	 *
+	 * @param int     $post_id The Item.
+	 * @param WP_Post $post    The Item.
+	 */
+	public static function save( $post_id, $post ): void {
+		if ( ! isset( $_POST[ self::NONCE_FIELD ] )
+			|| ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST[ self::NONCE_FIELD ] ) ), self::NONCE_ACTION )
+			|| ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE )
+			|| wp_is_post_revision( $post )
+			|| ! current_user_can( 'edit_post', $post_id )
+		) {
+			return;
+		}
+
+		self::$invalid = array();
+		foreach ( MHBA_Auction_Items::fields() as $key => $field ) {
+			if ( ! isset( $_POST[ $key ] ) ) {
+				continue;
+			}
+			$raw = trim( (string) wp_unslash( $_POST[ $key ] ) ); // Validated, then sanitised by the field's own sanitiser.
+			if ( null !== MHBA_Auction_Items::invalid_detail( $key, $raw ) ) {
+				self::$invalid[] = $key;
+				continue;
+			}
+			update_post_meta( $post_id, $key, call_user_func( $field['sanitize'], $raw ) );
+		}
+		if ( self::$invalid ) {
+			add_filter( 'redirect_post_location', array( __CLASS__, 'flag_invalid_details' ) );
+		}
+
+		// Empty means the Current Event, which MHBA_Auction_Items sets once the save is done.
+		$event_id = isset( $_POST[ self::EVENT_FIELD ] ) ? absint( $_POST[ self::EVENT_FIELD ] ) : 0;
+		if ( MHBA_Auction_Events::is_event( $event_id ) ) {
+			wp_set_object_terms( $post_id, $event_id, MHBA_Auction_Events::TAXONOMY );
+		}
+	}
+
+	public static function flag_invalid_details( string $location ): string {
+		return add_query_arg( self::INVALID_ARG, implode( ',', self::$invalid ), $location );
+	}
+
+	public static function invalid_details_notice(): void {
+		$screen = get_current_screen();
+		if ( ! $screen || MHBA_Auction_Items::POST_TYPE !== $screen->post_type || empty( $_GET[ self::INVALID_ARG ] ) ) {
+			return;
+		}
+		// Only known field keys are used, and only their labels are printed.
+		$fields = MHBA_Auction_Items::fields();
+		$keys   = explode( ',', sanitize_text_field( wp_unslash( $_GET[ self::INVALID_ARG ] ) ) );
+		$labels = array();
+		foreach ( $keys as $key ) {
+			if ( isset( $fields[ $key ] ) ) {
+				$labels[] = $fields[ $key ]['label'];
+			}
+		}
+		if ( ! $labels ) {
+			return;
+		}
+		echo '<div class="notice notice-error"><p>' . esc_html(
+			sprintf(
+				/* translators: %s: comma-separated field names, e.g. "Quantity, Estimated value". */
+				__( "These details weren't valid, so they weren't saved: %s. Quantity must be a whole number of 1 or more and estimated value an amount of 0 or more. The other details were saved.", 'mhba-auction-tracker' ),
+				implode( ', ', $labels )
+			)
+		) . '</p></div>';
+	}
+
+	/**
+	 * "Item saved." rather than core's "Post published." (with no View link:
+	 * Items have no public page).
+	 *
+	 * @param array<string, array<int, string>> $messages Messages by post type, indexed by message number.
+	 * @return array<string, array<int, string>>
+	 */
+	public static function updated_messages( $messages ): array {
+		$saved   = __( 'Item saved.', 'mhba-auction-tracker' );
+		$updated = __( 'Item updated.', 'mhba-auction-tracker' );
+
+		$messages[ MHBA_Auction_Items::POST_TYPE ] = array(
+			1  => $updated,
+			4  => $updated,
+			6  => $saved,
+			7  => $saved,
+			10 => __( 'Item draft updated.', 'mhba-auction-tracker' ),
+		);
+		return $messages;
+	}
+}

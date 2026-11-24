@@ -146,7 +146,7 @@ class MHBA_Auction_Items {
 					? null
 					: __( 'Estimated value must be an amount of 0 or more.', 'mhba-auction-tracker' );
 			case self::STATUS:
-				return in_array( $value, array( self::PLEDGED, self::RECEIVED ), true )
+				return is_string( $value ) && array_key_exists( $value, self::statuses() )
 					? null
 					: __( 'An Item is either Pledged or Received.', 'mhba-auction-tracker' );
 		}
@@ -205,6 +205,18 @@ class MHBA_Auction_Items {
 		}
 		$data['post_title'] = wp_slash( sanitize_text_field( wp_unslash( (string) $unsanitized_postarr['post_title'] ) ) );
 		return $data;
+	}
+
+	/**
+	 * Pledged (promised) or Received (in hand), with their labels.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function statuses(): array {
+		return array(
+			self::PLEDGED  => __( 'Pledged', 'mhba-auction-tracker' ),
+			self::RECEIVED => __( 'Received', 'mhba-auction-tracker' ),
+		);
 	}
 
 	/**
