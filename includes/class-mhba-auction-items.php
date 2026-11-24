@@ -23,6 +23,44 @@ class MHBA_Auction_Items {
 
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
+		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 2 );
+	}
+
+	/**
+	 * Runs once an Item is fully saved, its Event and details included, both
+	 * from REST and from the edit screen (wp_after_insert_post fires after
+	 * REST has set terms and meta, unlike save_post).
+	 *
+	 * @param int     $post_id The post.
+	 * @param WP_Post $post    The post.
+	 */
+	public static function after_save( $post_id, $post ): void {
+		if ( self::POST_TYPE !== $post->post_type || 'auto-draft' === $post->post_status ) {
+			return;
+		}
+		self::put_in_current_event_if_none( (int) $post_id );
+	}
+
+	/**
+	 * An Item saved without an Event goes into the Current Event. With no
+	 * Current Event, it's left without one until a manager picks an Event.
+	 */
+	private static function put_in_current_event_if_none( int $item_id ): void {
+		if ( self::event_id( $item_id ) ) {
+			return;
+		}
+		$current = MHBA_Auction_Events::current();
+		if ( $current ) {
+			wp_set_object_terms( $item_id, $current->term_id, MHBA_Auction_Events::TAXONOMY );
+		}
+	}
+
+	/**
+	 * The Item's Event term ID, 0 if it has none.
+	 */
+	public static function event_id( int $item_id ): int {
+		$ids = wp_get_object_terms( $item_id, MHBA_Auction_Events::TAXONOMY, array( 'fields' => 'ids' ) );
+		return is_array( $ids ) && $ids ? (int) $ids[0] : 0;
 	}
 
 	/**
@@ -76,6 +114,7 @@ class MHBA_Auction_Items {
 				'show_in_rest'          => true,
 				'rest_controller_class' => 'MHBA_Auction_REST_Donors_Controller',
 				'supports'              => array( 'title', 'custom-fields' ),
+				'taxonomies'            => array( MHBA_Auction_Events::TAXONOMY ),
 				'capabilities'          => array(
 					'edit_posts'             => $manage,
 					'edit_others_posts'      => $manage,
