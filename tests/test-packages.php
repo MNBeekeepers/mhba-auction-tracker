@@ -254,4 +254,60 @@ class Test_MHBA_Auction_Packages extends WP_Test_REST_TestCase {
 		$this->assertSame( array( $event ), $package[ MHBA_Auction_Events::TAXONOMY ] );
 		$this->assertSame( 1, $package['meta'][ MHBA_Auction_Packages::NUMBER ] );
 	}
+
+	public function test_trashing_an_item_trashes_its_package_of_one() {
+		$this->create_event( '2027 Banquet' );
+		$item       = $this->create_item();
+		$package_id = $this->package_of( $item )['id'];
+
+		$this->assertSame( 200, $this->dispatch( 'DELETE', self::ITEMS . '/' . $item )->get_status() );
+
+		$this->assertSame( 'trash', get_post_status( $package_id ) );
+	}
+
+	public function test_restoring_an_item_restores_its_package() {
+		$this->create_event( '2027 Banquet' );
+		$item       = $this->create_item();
+		$package_id = $this->package_of( $item )['id'];
+		wp_trash_post( $item );
+
+		wp_untrash_post( $item );
+
+		$this->assertSame( $package_id, $this->package_of( $item )['id'] );
+		$this->assertSame( 'publish', get_post_status( $package_id ) );
+	}
+
+	public function test_deleting_an_item_for_good_deletes_its_package_of_one() {
+		$this->create_event( '2027 Banquet' );
+		$item       = $this->create_item();
+		$package_id = $this->package_of( $item )['id'];
+
+		$this->assertSame( 200, $this->dispatch( 'DELETE', self::ITEMS . '/' . $item, array( 'force' => true ) )->get_status() );
+
+		$this->assertNull( get_post( $package_id ) );
+	}
+
+	public function test_a_package_holding_an_item_cannot_be_trashed_or_deleted_over_rest() {
+		$this->create_event( '2027 Banquet' );
+		$package_id = $this->package_of( $this->create_item() )['id'];
+
+		$this->assertSame( 403, $this->dispatch( 'DELETE', self::PACKAGES . '/' . $package_id )->get_status() );
+		$this->assertSame( 403, $this->dispatch( 'DELETE', self::PACKAGES . '/' . $package_id, array( 'force' => true ) )->get_status() );
+		$this->assertSame( 'publish', get_post_status( $package_id ) );
+	}
+
+	/**
+	 * Code that skips the capability check (an import, Claude) is refused too.
+	 */
+	public function test_a_package_holding_an_item_is_kept_when_code_trashes_or_deletes_it() {
+		$this->create_event( '2027 Banquet' );
+		$item       = $this->create_item();
+		$package_id = $this->package_of( $item )['id'];
+
+		wp_trash_post( $package_id );
+		wp_delete_post( $package_id, true );
+
+		$this->assertSame( 'publish', get_post_status( $package_id ) );
+		$this->assertSame( $package_id, $this->package_of( $item )['id'] );
+	}
 }
