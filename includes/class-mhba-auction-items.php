@@ -27,6 +27,9 @@ class MHBA_Auction_Items {
 	/** Event term meta: the last Item number handed out in that Event. */
 	const LAST_NUMBER = 'mhba_auction_last_item_number';
 
+	/** The Item's Package (post ID): system-assigned, see MHBA_Auction_Packages. */
+	const PACKAGE = 'mhba_auction_package';
+
 	const PLEDGED  = 'pledged';
 	const RECEIVED = 'received';
 
@@ -69,6 +72,7 @@ class MHBA_Auction_Items {
 		self::keep_one_event( (int) $post_id );
 		self::put_in_current_event_if_none( (int) $post_id );
 		self::number_in_its_event( (int) $post_id );
+		MHBA_Auction_Packages::hold( (int) $post_id );
 	}
 
 	/**
@@ -336,6 +340,19 @@ class MHBA_Auction_Items {
 				'single'        => true,
 				'default'       => 0,
 				// Only this class writes it (update_post_meta skips this check).
+				'auth_callback' => '__return_false',
+				'show_in_rest'  => true,
+			)
+		);
+
+		register_post_meta(
+			self::POST_TYPE,
+			self::PACKAGE,
+			array(
+				'type'          => 'integer',
+				'single'        => true,
+				'default'       => 0,
+				// Only MHBA_Auction_Packages writes it.
 				'auth_callback' => '__return_false',
 				'show_in_rest'  => true,
 			)
