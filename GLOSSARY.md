@@ -54,6 +54,10 @@ _Avoid_: Thank-you, solicitation, outreach
 The unit put up for sale. It holds one or more Items, and every Item is in exactly one Package. A standalone Item is a Package of one. Only a Package holding a single Item with quantity above one can be sold in parts; any other Package sells whole.
 _Avoid_: Lot, bundle, basket
 
+**Package number**:
+The number the system gives a Package, shown with a `P` prefix (`P1`, `P2`, …) so it can't be mistaken for an Item number. The next one within the Package's Event: numbers restart at P1 in each Event, are never typed and are never reused.
+_Avoid_: Lot number, package ID
+
 **Intake lock**:
 The point after which no new Items or Packages can be added to an Event.
 _Avoid_: Cutoff, freeze
