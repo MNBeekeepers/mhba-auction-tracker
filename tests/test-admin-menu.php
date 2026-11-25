@@ -94,10 +94,10 @@ class Test_MHBA_Auction_Admin_Menu extends WP_UnitTestCase {
 		$this->assertFalse( $this->can_open_donors( $user ) );
 	}
 
-	public function test_auction_menu_lists_events_donors_then_settings() {
+	public function test_auction_menu_lists_events_items_donors_then_settings() {
 		$titles = wp_list_pluck( $GLOBALS['submenu'][ MHBA_Auction_Admin::MENU ], 0 );
 
-		$this->assertSame( array( 'Events', 'Donors', 'Settings' ), array_values( $titles ) );
+		$this->assertSame( array( 'Events', 'Items', 'Donors', 'Settings' ), array_values( $titles ) );
 	}
 
 	public static function roles_without_catalogue_access(): array {
