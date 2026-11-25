@@ -11,6 +11,7 @@ Donors (`includes/class-mhba-auction-donors*.php`) and Items (`includes/class-mh
 - **One Event.** A post type in the Events taxonomy chooses its Event from a select in its own details box. Events keep `meta_box_cb => false` and `show_in_quick_edit => false`, because core's tag box, quick edit and bulk edit all allow several Events. The domain class also enforces one Event on save, for code paths no screen controls.
 - **Menu.** Add the list under Auction via `MHBA_Auction_Admin` (`show_in_menu => false` on the post type) and to `post_type_urls()`, so the entry stays highlighted while editing.
 - **Plain-text titles.** For users without `unfiltered_html` (managers), core's kses filter stores `&` as `&amp;`. Store titles with `sanitize_text_field` in `wp_insert_post_data`, as `save_name_as_plain_text` / `save_description_as_plain_text` do.
+- **One rule for who can delete.** When a record can't be trashed or deleted in some state (a Package still holding an Item), the `map_meta_cap` check for `delete_post` and the `pre_trash_post` / `pre_delete_post` guards call one shared predicate. If they disagree, the capability lets the request through, the guard refuses it, and core stops with "Error in deleting the item." (REST answers 500). Test deleting from the Trash view as well as trashing.
 - **Photos are featured images.** Add the post type to the theme's `post-thumbnails` list, never narrow it: `add_theme_support( 'post-thumbnails', array( ... ) )` replaces "all post types" with that list (see `MHBA_Auction_Items::support_photos`).
 
 ## Saving and validation
@@ -19,6 +20,7 @@ Donors (`includes/class-mhba-auction-donors*.php`) and Items (`includes/class-mh
 - **REST validates in `rest_pre_insert_{post_type}`.** Core's posts controller saves the post *before* its meta and validates meta only then, so a meta error found later leaves a half-saved record. Refuse the whole request there with a 400 `rest_invalid_param`.
 - **The edit screen keeps the old value.** An invalid field isn't saved, the rest are, and a redirect flag drives an admin notice naming what wasn't saved.
 - **Post-save logic hooks `wp_after_insert_post`.** It fires once terms and meta are saved, on REST and the edit screen alike; `save_post` fires before REST has set them. `save_post_{type}` is right only for reading the submitted form (nonce + `edit_post` check first).
+- **Check a stored ID before `get_post()`.** `get_post( 0 )` returns the global `$post` (in REST, the last post saved), not null, so a missing ID stored as meta looks like a real record. Write `$id ? get_post( $id ) : null`, as `MHBA_Auction_Packages::package_id` does.
 - **System-assigned values can't be typed.** Register them with `auth_callback => '__return_false'`, refuse them in `rest_pre_insert`, and show them read-only in the details box.
 
 ## Raw SQL and the object cache
