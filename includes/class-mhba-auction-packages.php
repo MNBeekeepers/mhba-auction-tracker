@@ -23,11 +23,147 @@ class MHBA_Auction_Packages {
 	/** Event term meta: the last Package number handed out in that Event. */
 	const LAST_NUMBER = 'mhba_auction_last_package_number';
 
+	/**
+	 * Packages of Items being deleted, by Item ID: the Item's meta is gone
+	 * by the time it's deleted, so its Package is noted just before.
+	 *
+	 * @var array<int, int>
+	 */
+	private static array $deleting = array();
+
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( __CLASS__, 'start_numbering' ) );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_title_as_plain_text' ), 10, 3 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
+		add_action( 'trashed_post', array( __CLASS__, 'trash_with_item' ) );
+		add_filter( 'wp_untrash_post_status', array( __CLASS__, 'restore_previous_status' ), 10, 3 );
+		add_action( 'before_delete_post', array( __CLASS__, 'note_package_of_deleted_item' ) );
+		add_action( 'deleted_post', array( __CLASS__, 'delete_with_item' ) );
+		add_filter( 'map_meta_cap', array( __CLASS__, 'keep_packages_holding_items' ), 10, 4 );
+		add_filter( 'pre_trash_post', array( __CLASS__, 'refuse_to_trash_while_holding_items' ), 10, 2 );
+		add_filter( 'pre_delete_post', array( __CLASS__, 'refuse_to_delete_while_holding_items' ), 10, 2 );
+	}
+
+	/**
+	 * A trashed Item takes its Package to the Trash once the Package holds
+	 * no other Items outside it.
+	 *
+	 * @param int $post_id The trashed post.
+	 */
+	public static function trash_with_item( $post_id ): void {
+		if ( MHBA_Auction_Items::POST_TYPE !== get_post_type( $post_id ) ) {
+			return;
+		}
+		$package_id = self::package_id( (int) $post_id );
+		if ( $package_id && ! self::items( $package_id ) ) {
+			wp_trash_post( $package_id );
+		}
+	}
+
+	/**
+	 * No Item is left without a Package: nobody can trash or delete a
+	 * Package that holds an Item outside the Trash. The Package goes when
+	 * its last Item does. This hides the Trash link and makes REST answer 403.
+	 *
+	 * @param string[] $caps    The capabilities the user needs.
+	 * @param string   $cap     The capability asked for.
+	 * @param int      $user_id The user.
+	 * @param mixed[]  $args    For delete_post, the post ID.
+	 * @return string[]
+	 */
+	public static function keep_packages_holding_items( $caps, $cap, $user_id, $args ): array {
+		if ( 'delete_post' !== $cap || empty( $args[0] ) || self::POST_TYPE !== get_post_type( (int) $args[0] ) ) {
+			return $caps;
+		}
+		return self::items( (int) $args[0] ) ? array( 'do_not_allow' ) : $caps;
+	}
+
+	/**
+	 * The same rule for code that skips the capability check.
+	 *
+	 * @param bool|null $trash Null to go ahead; anything else stops core.
+	 * @param WP_Post   $post  The post about to be trashed.
+	 * @return bool|null
+	 */
+	public static function refuse_to_trash_while_holding_items( $trash, $post ) {
+		return self::POST_TYPE === $post->post_type && self::items( $post->ID ) ? false : $trash;
+	}
+
+	/**
+	 * Deleting for good is refused while the Package holds any Item, even
+	 * one in the Trash, which would come back without a Package.
+	 *
+	 * @param WP_Post|false|null $delete Null to go ahead; anything else stops core.
+	 * @param WP_Post            $post   The post about to be deleted.
+	 * @return WP_Post|false|null
+	 */
+	public static function refuse_to_delete_while_holding_items( $delete, $post ) {
+		return self::POST_TYPE === $post->post_type && self::items( $post->ID, true ) ? false : $delete;
+	}
+
+	/**
+	 * @param int $post_id The post about to be deleted.
+	 */
+	public static function note_package_of_deleted_item( $post_id ): void {
+		if ( MHBA_Auction_Items::POST_TYPE === get_post_type( $post_id ) ) {
+			self::$deleting[ (int) $post_id ] = self::package_id( (int) $post_id );
+		}
+	}
+
+	/**
+	 * A deleted Item takes its Package with it once the Package holds no
+	 * other Items, in the Trash or not.
+	 *
+	 * @param int $post_id The deleted post.
+	 */
+	public static function delete_with_item( $post_id ): void {
+		$package_id = self::$deleting[ (int) $post_id ] ?? 0;
+		unset( self::$deleting[ (int) $post_id ] );
+		if ( $package_id && ! self::items( $package_id, true ) ) {
+			wp_delete_post( $package_id, true );
+		}
+	}
+
+	/**
+	 * A Package comes back from the Trash as it was (published), not as a
+	 * draft, core's default since WordPress 5.6.
+	 *
+	 * @param string $new_status      The status core would restore.
+	 * @param int    $post_id         The restored post.
+	 * @param string $previous_status The status before it was trashed.
+	 */
+	public static function restore_previous_status( $new_status, $post_id, $previous_status ): string {
+		return self::POST_TYPE === get_post_type( $post_id ) && $previous_status ? $previous_status : $new_status;
+	}
+
+	/**
+	 * The IDs of the Items in a Package. Trashed Items are left out unless
+	 * asked for.
+	 *
+	 * @param int  $package_id    The Package.
+	 * @param bool $include_trash Whether to count Items in the Trash.
+	 * @return int[]
+	 */
+	public static function items( int $package_id, bool $include_trash = false ): array {
+		return array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'              => MHBA_Auction_Items::POST_TYPE,
+					'post_status'            => $include_trash ? array( 'any', 'trash' ) : 'any',
+					'meta_key'               => MHBA_Auction_Items::PACKAGE, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one Package's Items, by an indexed meta_key.
+					'meta_value'             => $package_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+					'fields'                 => 'ids',
+					'posts_per_page'         => -1,
+					'orderby'                => 'ID',
+					'order'                  => 'ASC',
+					'no_found_rows'          => true,
+					'update_post_meta_cache' => false,
+					'update_post_term_cache' => false,
+				)
+			)
+		);
 	}
 
 	/**
@@ -66,6 +202,10 @@ class MHBA_Auction_Packages {
 			}
 		} elseif ( null !== $previous_title ) {
 			self::follow_description( $package_id, $item_id, $previous_title );
+		}
+		if ( 'trash' === get_post_status( $package_id ) ) {
+			// The Item is back from the Trash: so is its Package.
+			wp_untrash_post( $package_id );
 		}
 		$event_id = MHBA_Auction_Items::event_id( $item_id );
 		wp_set_object_terms( $package_id, $event_id ? array( $event_id ) : array(), MHBA_Auction_Events::TAXONOMY );
