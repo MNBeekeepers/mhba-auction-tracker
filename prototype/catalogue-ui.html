@@ -1,0 +1,413 @@
+<title>Auction Catalogue Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!--
+  PROTOTYPE, throw away. Question: does a front-end, phone-friendly catalogue
+  (Items list + Item form on a website page under /auction/catalogue/) feel right
+  compared with wp-admin? Three structurally different variants, switched with the
+  bar at the bottom (or #list / #sheet / #board). Fake data, held in memory only.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a fake site header, then one "block" area that each variant fills; phone-first, widens to master/detail on laptop. */
+:root {
+  --bg: #f6f7f4; --surface: #ffffff; --ink: #1d2320; --muted: #5d6862; --line: #dfe3dd;
+  --accent: #b86e00; --accent-ink: #ffffff; --accent-soft: #fbefd9;
+  --ok: #2f7a4b; --ok-soft: #e1f1e6; --warn: #8a5a00; --warn-soft: #fff1cc;
+  --site: #23302a; --site-ink: #eef2ee; --bar: #111; --bar-ink: #fff;
+  --font-body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "Space Grotesk", "Public Sans", system-ui, sans-serif;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #131714; --surface: #1c221e; --ink: #e8ece8; --muted: #9aa59e; --line: #2e3631;
+  --accent: #f0a63a; --accent-ink: #1a1305; --accent-soft: #3a2b12;
+  --ok: #7fd19c; --ok-soft: #1d3326; --warn: #f3c969; --warn-soft: #3a2f12;
+  --site: #0c100d; --site-ink: #dfe6df; --bar: #f2f2f2; --bar-ink: #111; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #131714; --surface: #1c221e; --ink: #e8ece8; --muted: #9aa59e; --line: #2e3631;
+  --accent: #f0a63a; --accent-ink: #1a1305; --accent-soft: #3a2b12;
+  --ok: #7fd19c; --ok-soft: #1d3326; --warn: #f3c969; --warn-soft: #3a2f12;
+  --site: #0c100d; --site-ink: #dfe6df; --bar: #f2f2f2; --bar-ink: #111; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.45 var(--font-body); padding-bottom: 96px; }
+h1, h2, h3 { font-family: var(--font-head); text-wrap: balance; margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1180px; margin: 0 auto; }
+
+/* Fake site chrome */
+.site { background: var(--site); color: var(--site-ink); }
+.site .wrap { display: flex; align-items: center; gap: 16px; padding-block: 12px; flex-wrap: wrap; }
+.site .brand { font-family: var(--font-head); font-weight: 700; }
+.site nav { display: flex; gap: 14px; font-size: 14px; flex: 1; flex-wrap: wrap; }
+.site nav span { opacity: .75; } .site nav .here { opacity: 1; border-bottom: 2px solid var(--accent); }
+.site .who { font-size: 13px; opacity: .8; }
+.note { background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+.note .wrap { padding-block: 6px; }
+
+.pagehead .wrap { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 16px; padding-block: 18px 10px; }
+.crumb { font-size: 13px; color: var(--muted); }
+.event { font-size: 13px; background: var(--accent-soft); color: var(--ink); padding: 4px 10px; border-radius: 99px; }
+
+/* Shared bits */
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 10px 14px; min-height: 44px; cursor: pointer; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; letter-spacing: .02em; }
+.pill.Received { background: var(--ok-soft); color: var(--ok); }
+.pill.Pledged { background: var(--warn-soft); color: var(--warn); }
+.pkg { font-size: 12px; font-weight: 600; color: var(--accent); }
+.field { display: grid; gap: 4px; }
+.field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.field input, .field select, .field textarea { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 10px 12px; min-height: 44px; width: 100%; }
+.field .hint { font-size: 12px; color: var(--muted); }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: var(--surface); padding: 10px; min-height: 44px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.photo { display: grid; place-items: center; border: 2px dashed var(--line); border-radius: var(--r); min-height: 120px; color: var(--muted); font-size: 14px; text-align: center; padding: 12px; cursor: pointer; background-size: cover; background-position: center; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); }
+details.state { margin-block: 24px; font-size: 13px; color: var(--muted); }
+details.state pre { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto; color: var(--ink); }
+
+/* Variant A: list -> form (stack on phone, master/detail on laptop) */
+.A { display: grid; gap: 16px; }
+.A .tools { display: grid; gap: 10px; }
+.A .search { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 12px; min-height: 48px; width: 100%; }
+.A .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.A .chips button { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 6px 12px; min-height: 36px; cursor: pointer; font-size: 14px; }
+.A .chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.A ul { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.A li + li { border-top: 1px solid var(--line); }
+.A li button { width: 100%; text-align: left; background: none; border: 0; padding: 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; cursor: pointer; min-height: 64px; }
+.A li button[aria-current="true"] { background: var(--accent-soft); }
+.A .no { font-family: var(--font-head); font-weight: 700; color: var(--muted); grid-row: span 2; align-self: center; min-width: 2.2em; }
+.A .t { font-weight: 600; min-width: 0; }
+.A .v { text-align: right; }
+.A .sub { font-size: 13px; color: var(--muted); grid-column: 2 / 4; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.A .form { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: grid; gap: 14px; align-content: start; }
+.A .formhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.A .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.fab { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); border-radius: 99px; padding: 14px 20px; box-shadow: 0 6px 18px rgb(0 0 0 / .2); z-index: 20; }
+@media (max-width: 799px) { .A.editing .listside { display: none; } .A:not(.editing) .form { display: none; } }
+@media (min-width: 800px) { .A { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); align-items: start; } .A .form { position: sticky; top: 12px; } .A .back { display: none; } .fab { display: none; } }
+
+/* Variant B: spreadsheet */
+.B .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.B .scroller { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.B table { border-collapse: collapse; width: 100%; min-width: 860px; font-size: 14px; }
+.B th, .B td { border-bottom: 1px solid var(--line); padding: 0; text-align: left; white-space: nowrap; }
+.B th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 10px 8px; background: var(--bg); position: sticky; top: 0; cursor: pointer; }
+.B td input, .B td select { border: 0; background: transparent; padding: 10px 8px; width: 100%; min-height: 42px; }
+.B td input:focus, .B td select:focus { background: var(--accent-soft); outline: none; }
+.B td.ro { padding: 10px 8px; color: var(--muted); font-weight: 700; font-family: var(--font-head); }
+.B th:first-child, .B td:first-child { position: sticky; left: 0; background: var(--surface); }
+.B th:first-child { background: var(--bg); }
+.B tr.grp td { background: var(--accent-soft); font-weight: 600; padding: 8px; }
+.B tr.dirty td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+.B .w-t { width: 26%; } .B .w-n { width: 7%; } .B .w-v { width: 10%; }
+
+/* Variant C: packages board + add-a-donation steps */
+.C .hero { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 16px; }
+.C .hero .btn { font-size: 18px; padding: 14px 22px; }
+.C .stats { display: flex; gap: 20px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.C .stats b { display: block; font-size: 22px; color: var(--ink); font-family: var(--font-head); }
+.C .board { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.C .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 8px; align-content: start; }
+.C .card h3 { font-size: 17px; display: flex; gap: 8px; align-items: baseline; }
+.C .card h3 .pno { color: var(--accent); }
+.C .card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.C .card li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.C .card li span:first-child { min-width: 0; }
+.C .card .foot { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
+.sheet { position: fixed; inset: 0; background: rgb(0 0 0 / .45); z-index: 40; display: grid; align-items: end; justify-items: center; }
+.sheet .panel { background: var(--surface); width: min(560px, 100%); max-height: 92%; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 18px max(16px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 14px; }
+@media (min-width: 800px) { .sheet { align-items: center; } .sheet .panel { border-radius: 16px; } }
+.steps { display: flex; gap: 4px; } .steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); } .steps i.on { background: var(--accent); }
+.big { font-size: 20px; }
+.choice { display: grid; gap: 8px; }
+.choice button { text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 12px; min-height: 52px; cursor: pointer; }
+.choice button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+
+/* Prototype switcher, deliberately not part of the design */
+.switcher { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); background: var(--bar); color: var(--bar-ink); border-radius: 99px; display: flex; align-items: center; gap: 4px; padding: 4px; box-shadow: 0 8px 24px rgb(0 0 0 / .35); z-index: 50; font: 600 13px/1 system-ui, sans-serif; max-width: calc(100% - 24px); }
+.switcher button { background: none; border: 0; color: inherit; width: 40px; height: 40px; border-radius: 99px; cursor: pointer; font-size: 18px; }
+.switcher span { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: no-preference) { .toast { transition: opacity .2s; } }
+</style>
+
+<header class="site">
+  <div class="wrap">
+    <span class="brand">Beekeepers' Association</span>
+    <nav aria-label="Site"><span>Home</span><span>Events</span><span>Members</span><span class="here">Auction</span></nav>
+    <span class="who">Logged in as Pat Example · Auction manager</span>
+  </div>
+</header>
+<div class="note"><div class="wrap">Prototype with made-up data. Nothing you type is saved anywhere.</div></div>
+<section class="pagehead">
+  <div class="wrap">
+    <div><div class="crumb">Auction › Catalogue</div><h1 id="title">Items</h1></div>
+    <span class="event">2027 Banquet · Current Event</span>
+  </div>
+</section>
+<main class="wrap" id="app"></main>
+<div class="switcher" role="group" aria-label="Prototype variant">
+  <button id="prev" aria-label="Previous variant">‹</button>
+  <span id="vlabel"></span>
+  <button id="next" aria-label="Next variant">›</button>
+</div>
+
+<script>
+const VARIANTS = [
+  { key: 'list',  name: 'A · List, tap to edit' },
+  { key: 'sheet', name: 'B · Spreadsheet' },
+  { key: 'board', name: 'C · Packages + add a donation' },
+];
+const donors = ['Example Apiary LLC', 'Jordan Sample', 'Laughs Test Co.', 'Café Zoë (test)', 'Sam Placeholder', 'Anonymous'];
+let packages = [
+  { no: 1, title: 'Two-frame nuc, spring pickup' },
+  { no: 2, title: 'Hand-poured beeswax candles' },
+  { no: 3, title: 'Comedy club tickets' },
+  { no: 4, title: 'Extraction starter kit' },
+  { no: 5, title: 'Knitted mittens' },
+  { no: 6, title: 'Café Zoë gift card' },
+  { no: 7, title: 'Queen marking kit' },
+];
+let items = [
+  { no: 1, title: 'Two-frame nuc, spring pickup', desc: 'Overwintered queen, pickup in May.', donor: 'Example Apiary LLC', qty: 1, value: 225, status: 'Received', where: "Pat's garage", pkg: 1 },
+  { no: 2, title: 'Hand-poured beeswax candles', desc: 'Set of tapers.', donor: 'Jordan Sample', qty: 6, value: 90, status: 'Pledged', where: 'Donor has them', pkg: 2 },
+  { no: 3, title: 'Comedy club tickets', desc: 'Any Thursday show.', donor: 'Laughs Test Co.', qty: 10, value: 250, status: 'Received', where: 'Auction box', pkg: 3 },
+  { no: 4, title: 'Honey extractor, 2-frame manual', desc: 'Lightly used.', donor: 'Example Apiary LLC', qty: 1, value: 180, status: 'Received', where: "Pat's garage", pkg: 4 },
+  { no: 5, title: 'Uncapping knife and tank', desc: '', donor: 'Jordan Sample', qty: 1, value: 60, status: 'Received', where: 'Auction box', pkg: 4 },
+  { no: 6, title: 'Knitted mittens', desc: 'Adult sizes, assorted colours.', donor: 'Anonymous', qty: 6, value: 120, status: 'Received', where: 'Auction box', pkg: 5 },
+  { no: 7, title: 'Café Zoë gift card', desc: '$50 card.', donor: 'Café Zoë (test)', qty: 1, value: 50, status: 'Pledged', where: 'Donor has it', pkg: 6 },
+  { no: 8, title: 'Queen marking kit', desc: 'Pen set and cage.', donor: 'Sam Placeholder', qty: 1, value: 25, status: 'Pledged', where: 'Donor has it', pkg: 7 },
+];
+let lastSaved = null;
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '$' + Number(n || 0).toLocaleString('en-US');
+const pkgOf = no => packages.find(p => p.no === no);
+const itemsIn = no => items.filter(i => i.pkg === no);
+const nextItemNo = () => Math.max(0, ...items.map(i => i.no)) + 1;
+const nextPkgNo = () => Math.max(0, ...packages.map(p => p.no)) + 1;
+
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t);
+  setTimeout(() => t.remove(), 2600);
+}
+function saveItem(draft) {
+  // Packages: "new" means a Package of one titled after the Item.
+  if (draft.pkg === 'new') { const p = { no: nextPkgNo(), title: draft.title || 'Untitled' }; packages.push(p); draft.pkg = p.no; }
+  draft.pkg = Number(draft.pkg); draft.qty = Number(draft.qty) || 1; draft.value = Number(draft.value) || 0;
+  if (!draft.donor) draft.donor = 'Anonymous';
+  if (!donors.includes(draft.donor)) donors.push(draft.donor);
+  if (draft.no) { items = items.map(i => i.no === draft.no ? { ...draft } : i); }
+  else { draft.no = nextItemNo(); items.push({ ...draft }); }
+  packages = packages.filter(p => itemsIn(p.no).length);   // a Package left empty goes away
+  lastSaved = { ...draft, pkg: 'P' + draft.pkg };
+  toast(`Saved Item #${draft.no} in P${draft.pkg} (prototype: not stored)`);
+}
+function stateBox() {
+  return `<details class="state"><summary>Prototype state (what would be sent)</summary><pre>${esc(JSON.stringify({ lastSaved, itemCount: items.length, packages: packages.map(p => ({ no: 'P' + p.no, title: p.title, items: itemsIn(p.no).map(i => '#' + i.no) })) }, null, 2))}</pre></details>`;
+}
+function pkgOptions(selected, forNew) {
+  return `<option value="new"${selected === 'new' ? ' selected' : ''}>Its own Package${forNew ? ' (new)' : ''}</option>` +
+    packages.map(p => `<option value="${p.no}"${selected === p.no ? ' selected' : ''}>P${p.no} · ${esc(p.title)}</option>`).join('');
+}
+const donorList = () => `<datalist id="donors">${donors.map(d => `<option value="${esc(d)}">`).join('')}</datalist>`;
+
+/* ---------- Variant A ---------- */
+const A = { q: '', filter: 'All', editing: null };
+function itemForm(it, isNew) {
+  return `
+    <div class="formhead"><button class="btn ghost back" data-a="back">‹ Items</button>
+      <h2>${isNew ? 'New Item' : 'Item #' + it.no}</h2></div>
+    <div class="photo" id="photo" tabindex="0" role="button">Tap to take or choose a photo</div>
+    <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
+    <div class="field"><label for="f-title">What is it?</label><input id="f-title" value="${esc(it.title)}" placeholder="e.g. Hand-poured beeswax candles"></div>
+    <div class="field"><label for="f-desc">Description</label><textarea id="f-desc" rows="2">${esc(it.desc)}</textarea></div>
+    <div class="field"><label for="f-donor">Donor</label><input id="f-donor" list="donors" value="${esc(it.donor)}" placeholder="Start typing a name">${donorList()}
+      <span class="hint" id="donorHint">Pick an existing Donor or type a new name. Leave empty for Anonymous.</span></div>
+    <div class="row2">
+      <div class="field"><label for="f-qty">Quantity</label><input id="f-qty" type="number" inputmode="numeric" min="1" value="${it.qty}"></div>
+      <div class="field"><label for="f-value">Est. value (all)</label><input id="f-value" type="number" inputmode="decimal" min="0" value="${it.value}"></div>
+    </div>
+    <div class="field"><label>Status</label><div class="seg" id="f-status">
+      <button type="button" aria-pressed="${it.status === 'Pledged'}">Pledged</button><button type="button" aria-pressed="${it.status === 'Received'}">Received</button></div></div>
+    <div class="field"><label for="f-where">Where is it now?</label><input id="f-where" value="${esc(it.where)}"></div>
+    <div class="field"><label for="f-pkg">Package</label><select id="f-pkg">${pkgOptions(isNew ? 'new' : it.pkg, isNew)}</select>
+      <span class="hint">Most Items are a Package of one. Pick another Package to sell them together.</span></div>
+    <div class="actions"><button class="btn" data-a="back">Cancel</button><button class="btn primary" data-a="save">Save Item</button></div>`;
+}
+function readForm(base) {
+  return { ...base, title: $('#f-title').value.trim(), desc: $('#f-desc').value.trim(), donor: $('#f-donor').value.trim(),
+    qty: $('#f-qty').value, value: $('#f-value').value, where: $('#f-where').value.trim(),
+    status: $('#f-status [aria-pressed="true"]')?.textContent || 'Pledged', pkg: $('#f-pkg').value === 'new' ? 'new' : Number($('#f-pkg').value) };
+}
+function wireForm(root, onSave, onBack) {
+  root.querySelectorAll('#f-status button').forEach(b => b.onclick = () => root.querySelectorAll('#f-status button').forEach(x => x.setAttribute('aria-pressed', x === b)));
+  const ph = $('#photo', root), pi = $('#photoInput', root);
+  ph.onclick = () => pi.click(); ph.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') pi.click(); };
+  pi.onchange = () => { const f = pi.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { ph.style.backgroundImage = `url(${r.result})`; ph.textContent = ''; }; r.readAsDataURL(f); };
+  const d = $('#f-donor', root), h = $('#donorHint', root);
+  d.oninput = () => { const v = d.value.trim(); h.textContent = !v ? 'Leave empty for Anonymous.' : donors.includes(v) ? 'Existing Donor.' : `New Donor “${v}” will be created when you save.`; };
+  root.querySelectorAll('[data-a="back"]').forEach(b => b.onclick = onBack);
+  $('[data-a="save"]', root).onclick = onSave;
+}
+function renderA(app) {
+  const q = A.q.toLowerCase();
+  const rows = items.filter(i => (A.filter === 'All' || i.status === A.filter) &&
+    (!q || [i.title, i.donor, '#' + i.no, 'p' + i.pkg].join(' ').toLowerCase().includes(q)));
+  const editing = A.editing === 'new' ? { title: '', desc: '', donor: '', qty: 1, value: '', status: 'Pledged', where: '', pkg: 'new' } : items.find(i => i.no === A.editing);
+  app.innerHTML = `
+    <div class="A ${A.editing ? 'editing' : ''}">
+      <div class="listside">
+        <div class="tools">
+          <input class="search" id="q" type="search" placeholder="Search Items, Donors, #number or P-number" value="${esc(A.q)}" aria-label="Search">
+          <div class="chips">${['All', 'Pledged', 'Received'].map(f => `<button data-f="${f}" aria-pressed="${A.filter === f}">${f} <span class="num">${f === 'All' ? items.length : items.filter(i => i.status === f).length}</span></button>`).join('')}
+            <button class="btn primary" data-a="new" style="margin-left:auto">+ Add Item</button></div>
+        </div>
+        <ul style="margin-top:12px">${rows.map(i => `<li><button data-no="${i.no}" aria-current="${A.editing === i.no}">
+          <span class="no num">#${i.no}</span><span class="t">${esc(i.title)}</span><span class="v num">${money(i.value)}</span>
+          <span class="sub"><span>${esc(i.donor)}${i.qty > 1 ? ' · qty ' + i.qty : ''}</span><span class="pill ${i.status}">${i.status}</span><span class="pkg">P${i.pkg}</span></span></button></li>`).join('') || '<li style="padding:14px;color:var(--muted)">No Items match.</li>'}</ul>
+        ${stateBox()}
+      </div>
+      <div class="form">${editing ? itemForm(editing, A.editing === 'new') : '<p style="color:var(--muted);margin:0">Pick an Item to edit it, or add a new one.</p>'}</div>
+    </div>
+    ${A.editing ? '' : '<button class="btn primary fab" data-a="new">+ Add Item</button>'}`;
+  $('#q').oninput = e => { A.q = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
+  app.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { A.filter = b.dataset.f; render(); });
+  app.querySelectorAll('[data-no]').forEach(b => b.onclick = () => { A.editing = Number(b.dataset.no); render(); window.scrollTo(0, 0); });
+  app.querySelectorAll('[data-a="new"]').forEach(b => b.onclick = () => { A.editing = 'new'; render(); window.scrollTo(0, 0); });
+  if (editing) wireForm($('.form', app), () => { saveItem(readForm(A.editing === 'new' ? {} : { no: editing.no })); A.editing = null; render(); }, () => { A.editing = null; render(); });
+}
+
+/* ---------- Variant B ---------- */
+const B = { group: false, sort: 'no', dirty: new Set() };
+function renderB(app) {
+  const sorted = [...items].sort((a, b) => B.sort === 'no' ? a.no - b.no : B.sort === 'value' ? b.value - a.value : String(a[B.sort]).localeCompare(String(b[B.sort])));
+  const row = i => `<tr data-no="${i.no}" class="${B.dirty.has(i.no) ? 'dirty' : ''}">
+      <td class="ro num">#${i.no}</td>
+      <td><input data-k="title" value="${esc(i.title)}" aria-label="Title of #${i.no}"></td>
+      <td><input data-k="donor" list="donors" value="${esc(i.donor)}" aria-label="Donor of #${i.no}"></td>
+      <td><input data-k="qty" type="number" inputmode="numeric" class="num" value="${i.qty}" aria-label="Quantity of #${i.no}"></td>
+      <td><input data-k="value" type="number" inputmode="decimal" class="num" value="${i.value}" aria-label="Value of #${i.no}"></td>
+      <td><select data-k="status" aria-label="Status of #${i.no}"><option${i.status === 'Pledged' ? ' selected' : ''}>Pledged</option><option${i.status === 'Received' ? ' selected' : ''}>Received</option></select></td>
+      <td><input data-k="where" value="${esc(i.where)}" aria-label="Location of #${i.no}"></td>
+      <td><select data-k="pkg" aria-label="Package of #${i.no}">${pkgOptions(i.pkg)}</select></td></tr>`;
+  let body;
+  if (B.group) body = packages.map(p => `<tr class="grp"><td colspan="8">P${p.no} · ${esc(p.title)} · ${money(itemsIn(p.no).reduce((s, i) => s + i.value, 0))}</td></tr>` + sorted.filter(i => i.pkg === p.no).map(row).join('')).join('');
+  else body = sorted.map(row).join('');
+  const th = (k, label, cls = '') => `<th class="${cls}" data-sort="${k}">${label}${B.sort === k ? ' ▾' : ''}</th>`;
+  app.innerHTML = `
+    <div class="B">
+      <div class="bar">
+        <button class="btn primary" data-a="add">+ Add row</button>
+        <button class="btn" data-a="group" aria-pressed="${B.group}">${B.group ? 'Ungroup' : 'Group by Package'}</button>
+        <button class="btn" data-a="save"${B.dirty.size ? '' : ' disabled'}>Save ${B.dirty.size || ''} change${B.dirty.size === 1 ? '' : 's'}</button>
+        <span style="color:var(--muted);font-size:13px">Edit any cell. Changed rows get a marker until you save. Tap a heading to sort.</span>
+      </div>
+      <div class="scroller"><table>
+        <thead><tr>${th('no', '#', 'w-n')}${th('title', 'Item', 'w-t')}${th('donor', 'Donor')}${th('qty', 'Qty', 'w-n')}${th('value', 'Value', 'w-v')}${th('status', 'Status')}${th('where', 'Where')}${th('pkg', 'Package')}</tr></thead>
+        <tbody>${body}</tbody></table></div>
+      ${donorList()}
+      ${stateBox()}
+    </div>`;
+  app.querySelectorAll('[data-sort]').forEach(h => h.onclick = () => { B.sort = h.dataset.sort; render(); });
+  app.querySelectorAll('tbody [data-k]').forEach(el => el.onchange = () => {
+    const no = Number(el.closest('tr').dataset.no), it = items.find(i => i.no === no);
+    it[el.dataset.k] = el.dataset.k === 'pkg' ? (el.value === 'new' ? 'new' : Number(el.value)) : ['qty', 'value'].includes(el.dataset.k) ? Number(el.value) : el.value;
+    B.dirty.add(no); el.closest('tr').classList.add('dirty');
+    const s = $('[data-a="save"]', app); s.disabled = false; s.textContent = `Save ${B.dirty.size} change${B.dirty.size === 1 ? '' : 's'}`;
+  });
+  $('[data-a="group"]', app).onclick = () => { B.group = !B.group; render(); };
+  $('[data-a="add"]', app).onclick = () => { saveItem({ title: 'New Item', desc: '', donor: '', qty: 1, value: 0, status: 'Pledged', where: '', pkg: 'new' }); B.dirty.add(items.at(-1).no); render(); };
+  $('[data-a="save"]', app).onclick = () => { const n = B.dirty.size; [...B.dirty].forEach(no => saveItem({ ...items.find(i => i.no === no) })); B.dirty.clear(); render(); toast(`Saved ${n} row${n === 1 ? '' : 's'} (prototype: not stored)`); };
+}
+
+/* ---------- Variant C ---------- */
+const C = { open: false, step: 0, draft: null, editPkg: null };
+const STEPS = ['Photo', 'What is it?', 'Who gave it?', 'Value and where', 'Which Package?', 'Check and save'];
+function renderC(app) {
+  const total = items.reduce((s, i) => s + i.value, 0), rec = items.filter(i => i.status === 'Received').length;
+  app.innerHTML = `
+    <div class="C">
+      <div class="hero">
+        <div class="stats"><div><b class="num">${items.length}</b>Items</div><div><b class="num">${packages.length}</b>Packages</div><div><b class="num">${rec}/${items.length}</b>received</div><div><b class="num">${money(total)}</b>est. value</div></div>
+        <button class="btn primary" data-a="add">+ Add a donation</button>
+      </div>
+      <div class="board">${packages.map(p => { const its = itemsIn(p.no); return `
+        <article class="card">
+          <h3><span class="pno">P${p.no}</span><span>${esc(p.title)}</span></h3>
+          <ul>${its.map(i => `<li><span>#${i.no} ${esc(i.title)}${i.qty > 1 ? ` <span class="num">×${i.qty}</span>` : ''}<br><small style="color:var(--muted)">${esc(i.donor)}</small></span><span><span class="pill ${i.status}">${i.status}</span></span></li>`).join('')}</ul>
+          <div class="foot"><span>${its.length === 1 ? 'Package of one' : its.length + ' Items together'}</span><span class="num">${money(its.reduce((s, i) => s + i.value, 0))}</span></div>
+        </article>`; }).join('')}</div>
+      ${stateBox()}
+    </div>
+    ${C.open ? sheetC() : ''}`;
+  $('[data-a="add"]', app).onclick = () => { C.open = true; C.step = 0; C.draft = { title: '', desc: '', donor: '', qty: 1, value: '', status: 'Received', where: '', pkg: 'new' }; render(); };
+  if (C.open) wireSheetC(app);
+}
+function sheetC() {
+  const d = C.draft, s = C.step;
+  const body = [
+    `<div class="photo" id="photo" tabindex="0" role="button" style="min-height:200px">Take a photo of the donation<br><small>(or skip)</small></div><input type="file" id="photoInput" accept="image/*" capture="environment" hidden>`,
+    `<div class="field"><label for="c-title" class="big">What is it?</label><input id="c-title" value="${esc(d.title)}" placeholder="e.g. Knitted mittens"></div>
+     <div class="field"><label for="c-qty">How many?</label><input id="c-qty" type="number" inputmode="numeric" min="1" value="${d.qty}"><span class="hint">More than one of the same thing? Enter the count; it can be sold one at a time.</span></div>`,
+    `<div class="field"><label for="c-donor" class="big">Who gave it?</label><input id="c-donor" list="donors" value="${esc(d.donor)}" placeholder="Start typing a name">${donorList()}<span class="hint" id="donorHint">Leave empty for Anonymous.</span></div>`,
+    `<div class="field"><label for="c-value" class="big">What's it worth, all together?</label><input id="c-value" type="number" inputmode="decimal" value="${d.value}" placeholder="$"></div>
+     <div class="field"><label>Do we have it yet?</label><div class="seg" id="c-status"><button type="button" aria-pressed="${d.status === 'Pledged'}">Promised</button><button type="button" aria-pressed="${d.status === 'Received'}">In hand</button></div></div>
+     <div class="field"><label for="c-where">Where is it now?</label><input id="c-where" value="${esc(d.where)}"></div>`,
+    `<div class="choice"><button data-p="new" aria-pressed="${d.pkg === 'new'}">On its own (a Package of one)</button>${packages.map(p => `<button data-p="${p.no}" aria-pressed="${d.pkg === p.no}">Add to P${p.no} · ${esc(p.title)}</button>`).join('')}</div>`,
+    `<dl style="display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0">
+       <dt>Item</dt><dd style="margin:0"><b>${esc(d.title || 'Untitled')}</b>${d.qty > 1 ? ' ×' + d.qty : ''}</dd>
+       <dt>Donor</dt><dd style="margin:0">${esc(d.donor || 'Anonymous')}${d.donor && !donors.includes(d.donor) ? ' (new)' : ''}</dd>
+       <dt>Value</dt><dd style="margin:0" class="num">${money(d.value)}</dd>
+       <dt>Status</dt><dd style="margin:0"><span class="pill ${d.status}">${d.status}</span> ${esc(d.where)}</dd>
+       <dt>Package</dt><dd style="margin:0">${d.pkg === 'new' ? 'Its own, new number' : 'P' + d.pkg + ' · ' + esc(pkgOf(d.pkg)?.title)}</dd></dl>`,
+  ][s];
+  return `<div class="sheet"><div class="panel" role="dialog" aria-label="Add a donation">
+    <div class="steps">${STEPS.map((_, i) => `<i class="${i <= s ? 'on' : ''}"></i>`).join('')}</div>
+    <h2>${s + 1}. ${STEPS[s]}</h2>${body}
+    <div style="display:flex;gap:8px;justify-content:space-between">
+      <button class="btn" data-a="${s ? 'prev' : 'close'}">${s ? '‹ Back' : 'Cancel'}</button>
+      <button class="btn primary" data-a="${s === STEPS.length - 1 ? 'save' : 'next'}">${s === STEPS.length - 1 ? 'Save donation' : s === 0 ? 'Next (or skip)' : 'Next ›'}</button></div></div></div>`;
+}
+function wireSheetC(app) {
+  const d = C.draft, grab = () => {
+    const v = id => $(id) && $(id).value;
+    if ($('#c-title')) { d.title = v('#c-title').trim(); d.qty = Number(v('#c-qty')) || 1; }
+    if ($('#c-donor')) d.donor = v('#c-donor').trim();
+    if ($('#c-value')) { d.value = v('#c-value'); d.where = v('#c-where').trim(); d.status = $('#c-status [aria-pressed="true"]').textContent === 'Promised' ? 'Pledged' : 'Received'; }
+  };
+  const ph = $('#photo'), pi = $('#photoInput');
+  if (ph) { ph.onclick = () => pi.click(); pi.onchange = () => { const f = pi.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { ph.style.backgroundImage = `url(${r.result})`; ph.textContent = ''; }; r.readAsDataURL(f); }; }
+  app.querySelectorAll('#c-status button').forEach(b => b.onclick = () => app.querySelectorAll('#c-status button').forEach(x => x.setAttribute('aria-pressed', x === b)));
+  app.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { d.pkg = b.dataset.p === 'new' ? 'new' : Number(b.dataset.p); app.querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  const dn = $('#c-donor'); if (dn) dn.oninput = () => { const t = dn.value.trim(); $('#donorHint').textContent = !t ? 'Leave empty for Anonymous.' : donors.includes(t) ? 'Existing Donor.' : `New Donor “${t}” will be created.`; };
+  const on = (a, f) => { const b = $(`[data-a="${a}"]`, app.querySelector('.sheet')); if (b) b.onclick = f; };
+  on('close', () => { C.open = false; render(); });
+  on('prev', () => { grab(); C.step--; render(); });
+  on('next', () => { grab(); C.step++; render(); });
+  on('save', () => { saveItem({ ...d }); C.open = false; render(); });
+}
+
+/* ---------- Switcher ---------- */
+function current() { const h = location.hash.slice(1); return Math.max(0, VARIANTS.findIndex(v => v.key === h)); }
+function render() {
+  const i = current(), app = $('#app');
+  $('#vlabel').textContent = VARIANTS[i].name;
+  $('#title').textContent = i === 2 ? 'Donations' : 'Items';
+  [renderA, renderB, renderC][i](app);
+}
+function go(step) { const i = (current() + step + VARIANTS.length) % VARIANTS.length; location.hash = VARIANTS[i].key; }
+$('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1);
+addEventListener('hashchange', render);
+addEventListener('keydown', e => { if (e.target.closest('input, textarea, select, [contenteditable]')) return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+render();
+</script>
