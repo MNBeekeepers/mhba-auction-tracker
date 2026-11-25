@@ -138,6 +138,32 @@ class MHBA_Auction_Packages {
 	}
 
 	/**
+	 * The Package number as shown, P1, P2, …, so it can't be mistaken for an
+	 * Item number. Empty if the Package isn't numbered (it has no Event).
+	 *
+	 * @param int $package_id The Package.
+	 */
+	public static function label( int $package_id ): string {
+		$number = (int) get_post_meta( $package_id, self::NUMBER, true );
+		return $number ? 'P' . $number : '';
+	}
+
+	/**
+	 * The estimated values of the Package's Items, added up.
+	 *
+	 * @param int $package_id The Package.
+	 */
+	public static function total_estimated_value( int $package_id ): float {
+		$items = self::items( $package_id );
+		update_meta_cache( 'post', $items );
+		$total = 0.0;
+		foreach ( $items as $item_id ) {
+			$total += (float) get_post_meta( $item_id, MHBA_Auction_Items::ESTIMATED_VALUE, true );
+		}
+		return round( $total, 2 );
+	}
+
+	/**
 	 * The IDs of the Items in a Package. Trashed Items are left out unless
 	 * asked for.
 	 *
