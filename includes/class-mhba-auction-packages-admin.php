@@ -17,6 +17,9 @@ class MHBA_Auction_Packages_Admin {
 	/** List column: the Items' estimated values added up. */
 	const TOTAL_COLUMN = 'mhba_auction_total_value';
 
+	/** List column: whether the Package can be sold in parts. */
+	const SOLD_IN_PARTS_COLUMN = 'mhba_auction_sold_in_parts';
+
 	public static function init(): void {
 		$type = MHBA_Auction_Packages::POST_TYPE;
 		add_filter( 'use_block_editor_for_post_type', array( __CLASS__, 'use_classic_editor' ), 10, 2 );
@@ -75,11 +78,20 @@ class MHBA_Auction_Packages_Admin {
 
 		echo '<tr><th scope="row">' . esc_html__( 'Event', 'mhba-auction-tracker' ) . '</th><td>';
 		echo $event instanceof WP_Term ? esc_html( $event->name ) : esc_html__( 'None yet', 'mhba-auction-tracker' );
-		echo '<p class="description">' . esc_html__( "A Package is in its Item's Event; change the Item's Event to move it.", 'mhba-auction-tracker' ) . '</p>';
+		echo '<p class="description">' . esc_html__( "A Package is in its Items' Event. To group Items, choose the Package on each Item.", 'mhba-auction-tracker' ) . '</p>';
 		echo '</td></tr>';
 
 		echo '<tr><th scope="row">' . esc_html__( 'Items', 'mhba-auction-tracker' ) . '</th><td>';
 		self::render_items( $post->ID );
+		echo '</td></tr>';
+
+		echo '<tr><th scope="row">' . esc_html__( 'Total estimated value', 'mhba-auction-tracker' ) . '</th><td>';
+		echo esc_html( self::total_text( $post->ID ) );
+		echo '</td></tr>';
+
+		echo '<tr><th scope="row">' . esc_html__( 'Sold in parts', 'mhba-auction-tracker' ) . '</th><td>';
+		echo esc_html( self::sold_in_parts_text( $post->ID ) );
+		echo '<p class="description">' . esc_html__( 'Only a Package of one Item with a quantity above 1 can be sold in parts.', 'mhba-auction-tracker' ) . '</p>';
 		echo '</td></tr>';
 
 		echo '</tbody></table>';
@@ -118,6 +130,7 @@ class MHBA_Auction_Packages_Admin {
 			'title'                       => __( 'Title', 'mhba-auction-tracker' ),
 			self::ITEMS_COLUMN            => __( 'Items', 'mhba-auction-tracker' ),
 			self::TOTAL_COLUMN            => __( 'Total estimated value', 'mhba-auction-tracker' ),
+			self::SOLD_IN_PARTS_COLUMN    => __( 'Sold in parts', 'mhba-auction-tracker' ),
 			MHBA_Auction_Events::TAXONOMY => __( 'Event', 'mhba-auction-tracker' ),
 		);
 	}
@@ -136,13 +149,24 @@ class MHBA_Auction_Packages_Admin {
 				self::render_items( (int) $post_id );
 				return;
 			case self::TOTAL_COLUMN:
-				echo esc_html( '$' . number_format( MHBA_Auction_Packages::total_estimated_value( (int) $post_id ), 2 ) );
+				echo esc_html( self::total_text( (int) $post_id ) );
+				return;
+			case self::SOLD_IN_PARTS_COLUMN:
+				echo esc_html( self::sold_in_parts_text( (int) $post_id ) );
 				return;
 			case MHBA_Auction_Events::TAXONOMY:
 				$event = get_term( MHBA_Auction_Items::event_id( (int) $post_id ), MHBA_Auction_Events::TAXONOMY );
 				echo $event instanceof WP_Term ? esc_html( $event->name ) : '';
 				return;
 		}
+	}
+
+	private static function total_text( int $package_id ): string {
+		return '$' . number_format( MHBA_Auction_Packages::total_estimated_value( $package_id ), 2 );
+	}
+
+	private static function sold_in_parts_text( int $package_id ): string {
+		return MHBA_Auction_Packages::sells_in_parts( $package_id ) ? __( 'Yes', 'mhba-auction-tracker' ) : __( 'No', 'mhba-auction-tracker' );
 	}
 
 	/**
