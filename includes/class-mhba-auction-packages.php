@@ -54,15 +54,18 @@ class MHBA_Auction_Packages {
 	 * Keep an Item in a Package, in the Item's Event: a new Item gets a
 	 * Package of one, titled after it. Called once the Item is fully saved.
 	 *
-	 * @param int $item_id The Item.
+	 * @param int         $item_id        The Item.
+	 * @param string|null $previous_title The Item's description before this save, null if it's new.
 	 */
-	public static function hold( int $item_id ): void {
+	public static function hold( int $item_id, ?string $previous_title = null ): void {
 		$package_id = self::package_id( $item_id );
 		if ( ! $package_id ) {
 			$package_id = self::create_package_of_one( $item_id );
 			if ( ! $package_id ) {
 				return;
 			}
+		} elseif ( null !== $previous_title ) {
+			self::follow_description( $package_id, $item_id, $previous_title );
 		}
 		$event_id = MHBA_Auction_Items::event_id( $item_id );
 		wp_set_object_terms( $package_id, $event_id ? array( $event_id ) : array(), MHBA_Auction_Events::TAXONOMY );
@@ -88,6 +91,24 @@ class MHBA_Auction_Packages {
 		// get_post( 0 ) is the global post, not null, so never ask for it.
 		$package = $package_id ? get_post( $package_id ) : null;
 		return $package && self::POST_TYPE === $package->post_type ? $package->ID : 0;
+	}
+
+	/**
+	 * A Package title still the same as its Item's old description was never
+	 * edited, so it follows the Item's new one. A title edited by hand stays.
+	 */
+	private static function follow_description( int $package_id, int $item_id, string $previous_title ): void {
+		$description = get_post_field( 'post_title', $item_id, 'raw' );
+		if ( $description === $previous_title || get_post_field( 'post_title', $package_id, 'raw' ) !== $previous_title ) {
+			return;
+		}
+		wp_update_post(
+			array(
+				'ID'         => $package_id,
+				// wp_update_post expects slashed data.
+				'post_title' => wp_slash( $description ),
+			)
+		);
 	}
 
 	private static function create_package_of_one( int $item_id ): int {

@@ -37,7 +37,7 @@ class MHBA_Auction_Items {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'after_setup_theme', array( __CLASS__, 'support_photos' ), 100 );
 		add_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( __CLASS__, 'start_numbering' ) );
-		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 2 );
+		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 4 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_description_as_plain_text' ), 10, 3 );
 	}
@@ -62,17 +62,19 @@ class MHBA_Auction_Items {
 	 * from REST and from the edit screen (wp_after_insert_post fires after
 	 * REST has set terms and meta, unlike save_post).
 	 *
-	 * @param int     $post_id The post.
-	 * @param WP_Post $post    The post.
+	 * @param int          $post_id     The post.
+	 * @param WP_Post      $post        The post.
+	 * @param bool         $update      Whether an existing post was updated.
+	 * @param WP_Post|null $post_before The post before this save, null for a new one.
 	 */
-	public static function after_save( $post_id, $post ): void {
+	public static function after_save( $post_id, $post, $update = false, $post_before = null ): void {
 		if ( self::POST_TYPE !== $post->post_type || 'auto-draft' === $post->post_status ) {
 			return;
 		}
 		self::keep_one_event( (int) $post_id );
 		self::put_in_current_event_if_none( (int) $post_id );
 		self::number_in_its_event( (int) $post_id );
-		MHBA_Auction_Packages::hold( (int) $post_id );
+		MHBA_Auction_Packages::hold( (int) $post_id, $post_before instanceof WP_Post ? $post_before->post_title : null );
 	}
 
 	/**

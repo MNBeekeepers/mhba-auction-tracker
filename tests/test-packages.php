@@ -187,4 +187,71 @@ class Test_MHBA_Auction_Packages extends WP_Test_REST_TestCase {
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertSame( array( $first ), $this->read( self::PACKAGES, $package_id )[ MHBA_Auction_Events::TAXONOMY ] );
 	}
+
+	public function test_an_unedited_package_title_follows_its_items_description() {
+		$this->create_event( '2027 Banquet' );
+		$item = $this->create_item( 'Jar of hony' );
+
+		$this->dispatch( 'POST', self::ITEMS . '/' . $item, array( 'title' => 'Jar of honey' ) );
+
+		$this->assertSame( 'Jar of honey', $this->package_of( $item )['title']['raw'] );
+	}
+
+	public function test_an_edited_package_title_is_kept_when_its_item_is_renamed() {
+		$this->create_event( '2027 Banquet' );
+		$item       = $this->create_item( 'Jar of honey' );
+		$package_id = $this->package_of( $item )['id'];
+
+		$edit = $this->dispatch( 'POST', self::PACKAGES . '/' . $package_id, array( 'title' => 'Brød & Honning <b>hamper</b>' ) );
+		$this->dispatch( 'POST', self::ITEMS . '/' . $item, array( 'title' => 'Two jars of honey' ) );
+
+		$this->assertSame( 200, $edit->get_status() );
+		$this->assertSame( 'Brød & Honning hamper', $this->package_of( $item )['title']['raw'] );
+	}
+
+	public function test_a_package_moves_with_its_item_and_gets_that_events_next_number() {
+		$first  = $this->create_event( '2027 Banquet' );
+		$second = $this->create_event( '2028 Banquet' );
+		$this->create_item( 'Smoker', array( MHBA_Auction_Events::TAXONOMY => array( $second ) ) );
+		$item = $this->create_item( 'Jar of honey', array( MHBA_Auction_Events::TAXONOMY => array( $first ) ) );
+
+		$this->dispatch( 'POST', self::ITEMS . '/' . $item, array( MHBA_Auction_Events::TAXONOMY => array( $second ) ) );
+
+		$package = $this->package_of( $item );
+		$this->assertSame( array( $second ), $package[ MHBA_Auction_Events::TAXONOMY ] );
+		$this->assertSame( 2, $package['meta'][ MHBA_Auction_Packages::NUMBER ] );
+	}
+
+	public function test_an_item_with_no_event_has_a_package_with_no_number_until_it_gets_one() {
+		$item = $this->create_item();
+		$this->assertSame( array(), $this->package_of( $item )[ MHBA_Auction_Events::TAXONOMY ] );
+		$this->assertSame( 0, $this->package_number( $item ) );
+
+		$event = $this->create_event( '2027 Banquet' );
+		$this->dispatch( 'POST', self::ITEMS . '/' . $item, array( MHBA_Auction_Events::TAXONOMY => array( $event ) ) );
+
+		$this->assertSame( 1, $this->package_number( $item ) );
+	}
+
+	/**
+	 * Any route that saves an Item (CSV import, Claude, other code) goes
+	 * through wp_insert_post, not only REST.
+	 */
+	public function test_an_item_saved_outside_rest_gets_a_package_of_one() {
+		$event = $this->create_event( '2027 Banquet' );
+
+		$item = wp_insert_post(
+			array(
+				'post_type'   => MHBA_Auction_Items::POST_TYPE,
+				'post_title'  => 'Hive tool',
+				'post_status' => 'publish',
+				'meta_input'  => array( MHBA_Auction_Items::DONOR => $this->donor_id ),
+			)
+		);
+
+		$package = $this->package_of( $item );
+		$this->assertSame( 'Hive tool', $package['title']['raw'] );
+		$this->assertSame( array( $event ), $package[ MHBA_Auction_Events::TAXONOMY ] );
+		$this->assertSame( 1, $package['meta'][ MHBA_Auction_Packages::NUMBER ] );
+	}
 }
