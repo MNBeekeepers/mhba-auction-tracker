@@ -310,4 +310,13 @@ class Test_MHBA_Auction_Packages extends WP_Test_REST_TestCase {
 		$this->assertSame( 'publish', get_post_status( $package_id ) );
 		$this->assertSame( $package_id, $this->package_of( $item )['id'] );
 	}
+
+	public function test_auction_volunteer_cannot_read_packages() {
+		$this->create_event( '2027 Banquet' );
+		$package_id = $this->package_of( $this->create_item() )['id'];
+		wp_set_current_user( self::factory()->user->create( array( 'role' => MHBA_Auction_Roles::VOLUNTEER ) ) );
+
+		$this->assertSame( 403, $this->dispatch( 'GET', self::PACKAGES )->get_status() );
+		$this->assertSame( 403, $this->dispatch( 'GET', self::PACKAGES . '/' . $package_id )->get_status() );
+	}
 }
