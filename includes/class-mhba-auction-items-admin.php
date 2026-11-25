@@ -90,7 +90,12 @@ class MHBA_Auction_Items_Admin {
 
 		self::row_start( self::EVENT_FIELD, __( 'Event', 'mhba-auction-tracker' ) );
 		$event_id = MHBA_Auction_Items::event_id( $post->ID );
-		$events   = get_terms( array( 'taxonomy' => MHBA_Auction_Events::TAXONOMY, 'hide_empty' => false ) );
+		$events   = get_terms(
+			array(
+				'taxonomy'   => MHBA_Auction_Events::TAXONOMY,
+				'hide_empty' => false,
+			)
+		);
 		echo '<select id="' . esc_attr( self::EVENT_FIELD ) . '" name="' . esc_attr( self::EVENT_FIELD ) . '">';
 		echo '<option value="">' . esc_html__( '— Current Event —', 'mhba-auction-tracker' ) . '</option>';
 		foreach ( is_array( $events ) ? $events : array() as $event ) {
@@ -102,10 +107,10 @@ class MHBA_Auction_Items_Admin {
 		self::row_start( $key, $fields[ $key ]['label'] );
 		$donors = get_posts(
 			array(
-				'post_type'      => MHBA_Auction_Donors::POST_TYPE,
-				'post_status'    => array( 'publish', 'draft', 'pending', 'private' ),
-				'orderby'        => 'title',
-				'order'          => 'ASC',
+				'post_type'              => MHBA_Auction_Donors::POST_TYPE,
+				'post_status'            => array( 'publish', 'draft', 'pending', 'private' ),
+				'orderby'                => 'title',
+				'order'                  => 'ASC',
 				'posts_per_page'         => -1,
 				// Only ID and title are used: skip the meta and term queries.
 				'no_found_rows'          => true,
@@ -142,9 +147,9 @@ class MHBA_Auction_Items_Admin {
 		echo '</tbody></table>';
 	}
 
-	private static function row_start( string $for, string $label ): void {
+	private static function row_start( string $field_id, string $label ): void {
 		echo '<tr><th scope="row">';
-		echo $for ? '<label for="' . esc_attr( $for ) . '">' . esc_html( $label ) . '</label>' : esc_html( $label );
+		echo $field_id ? '<label for="' . esc_attr( $field_id ) . '">' . esc_html( $label ) . '</label>' : esc_html( $label );
 		echo '</th><td>';
 	}
 
@@ -195,13 +200,15 @@ class MHBA_Auction_Items_Admin {
 	}
 
 	public static function invalid_details_notice(): void {
+		// A display-only flag set by our own redirect: nothing is changed, so no nonce.
+		$flag   = isset( $_GET[ self::INVALID_ARG ] ) ? sanitize_text_field( wp_unslash( $_GET[ self::INVALID_ARG ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$screen = get_current_screen();
-		if ( ! $screen || MHBA_Auction_Items::POST_TYPE !== $screen->post_type || empty( $_GET[ self::INVALID_ARG ] ) ) {
+		if ( ! $screen || MHBA_Auction_Items::POST_TYPE !== $screen->post_type || '' === $flag ) {
 			return;
 		}
 		// Only known field keys are used, and only their labels are printed.
 		$fields = MHBA_Auction_Items::fields();
-		$keys   = explode( ',', sanitize_text_field( wp_unslash( $_GET[ self::INVALID_ARG ] ) ) );
+		$keys   = explode( ',', $flag );
 		$labels = array();
 		foreach ( $keys as $key ) {
 			if ( isset( $fields[ $key ] ) ) {
@@ -303,7 +310,8 @@ class MHBA_Auction_Items_Admin {
 		if ( MHBA_Auction_Items::POST_TYPE !== $post_type ) {
 			return;
 		}
-		$selected = isset( $_GET[ MHBA_Auction_Events::TAXONOMY ] ) ? sanitize_title( wp_unslash( $_GET[ MHBA_Auction_Events::TAXONOMY ] ) ) : '';
+		// Only marks the current filter as selected; a list filter needs no nonce.
+		$selected = isset( $_GET[ MHBA_Auction_Events::TAXONOMY ] ) ? sanitize_title( wp_unslash( $_GET[ MHBA_Auction_Events::TAXONOMY ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		echo '<label class="screen-reader-text" for="' . esc_attr( MHBA_Auction_Events::TAXONOMY ) . '">' . esc_html__( 'Filter by Event', 'mhba-auction-tracker' ) . '</label>';
 		wp_dropdown_categories(
 			array(

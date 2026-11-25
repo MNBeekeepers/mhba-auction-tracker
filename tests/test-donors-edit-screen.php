@@ -67,13 +67,13 @@ class Test_MHBA_Auction_Donors_Edit_Screen extends WP_UnitTestCase {
 	public function test_saving_the_form_stores_the_contact_details() {
 		$this->submit_edit_form(
 			array(
-				'post_title'                             => 'Brød & Honning',
-				MHBA_Auction_Donors::ORGANISATION        => 'Brød & Honning Café',
-				MHBA_Auction_Donors::CONTACT_PERSON      => 'Søren <b>Testsen</b>',
-				MHBA_Auction_Donors::EMAIL               => 'soren@example.org',
-				MHBA_Auction_Donors::PHONE               => '555-0100',
-				MHBA_Auction_Donors::ADDRESS             => "1 Hive Lane\nAnytown, MN 55555",
-				MHBA_Auction_Donors::NOTES               => 'Gives bread.',
+				'post_title'                        => 'Brød & Honning',
+				MHBA_Auction_Donors::ORGANISATION   => 'Brød & Honning Café',
+				MHBA_Auction_Donors::CONTACT_PERSON => 'Søren <b>Testsen</b>',
+				MHBA_Auction_Donors::EMAIL          => 'soren@example.org',
+				MHBA_Auction_Donors::PHONE          => '555-0100',
+				MHBA_Auction_Donors::ADDRESS        => "1 Hive Lane\nAnytown, MN 55555",
+				MHBA_Auction_Donors::NOTES          => 'Gives bread.',
 			)
 		);
 

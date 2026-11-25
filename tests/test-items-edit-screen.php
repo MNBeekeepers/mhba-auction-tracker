@@ -8,6 +8,8 @@
  */
 
 require_once ABSPATH . 'wp-admin/includes/post.php';
+require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
+require_once ABSPATH . 'wp-admin/includes/template.php';
 
 class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 
@@ -22,7 +24,12 @@ class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 		MHBA_Auction_Donors::register();
 		MHBA_Auction_Items::register();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => MHBA_Auction_Roles::MANAGER ) ) );
-		$this->current_event = self::factory()->term->create( array( 'taxonomy' => MHBA_Auction_Events::TAXONOMY, 'name' => '2027 Banquet' ) );
+		$this->current_event = self::factory()->term->create(
+			array(
+				'taxonomy' => MHBA_Auction_Events::TAXONOMY,
+				'name'     => '2027 Banquet',
+			)
+		);
 		$this->donor_id      = self::factory()->post->create(
 			array(
 				'post_type'   => MHBA_Auction_Donors::POST_TYPE,
@@ -95,7 +102,12 @@ class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 	}
 
 	public function test_manager_can_choose_the_event() {
-		$other = self::factory()->term->create( array( 'taxonomy' => MHBA_Auction_Events::TAXONOMY, 'name' => '2028 Banquet' ) );
+		$other = self::factory()->term->create(
+			array(
+				'taxonomy' => MHBA_Auction_Events::TAXONOMY,
+				'name'     => '2028 Banquet',
+			)
+		);
 
 		$this->submit_edit_form( $this->valid_fields() + array( MHBA_Auction_Items_Admin::EVENT_FIELD => (string) $other ) );
 
@@ -166,5 +178,26 @@ class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 		if ( $before ) {
 			add_theme_support( 'post-thumbnails', ...( true === $before ? array() : $before ) );
 		}
+	}
+
+	/**
+	 * The Event select in the Item details box is the only way to choose an
+	 * Event: core's Events tag box would let an Item be put in several.
+	 */
+	public function test_the_edit_screen_offers_one_way_to_choose_the_event() {
+		global $wp_meta_boxes;
+		set_current_screen( MHBA_Auction_Items::POST_TYPE );
+
+		register_and_do_post_meta_boxes( get_post( $this->item_id ) );
+
+		$boxes = array();
+		foreach ( $wp_meta_boxes[ MHBA_Auction_Items::POST_TYPE ] ?? array() as $by_priority ) {
+			foreach ( $by_priority as $by_id ) {
+				$boxes = array_merge( $boxes, array_keys( array_filter( (array) $by_id ) ) );
+			}
+		}
+		$this->assertContains( 'mhba_auction_item_details', $boxes );
+		$this->assertNotContains( 'tagsdiv-' . MHBA_Auction_Events::TAXONOMY, $boxes );
+		set_current_screen( 'front' );
 	}
 }
