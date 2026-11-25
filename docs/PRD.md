@@ -1,6 +1,6 @@
 # PRD: MHBA Banquet Auction Tracker
 
-**Status:** v0.2, grilled (2026-11-16). Vocabulary is fixed in [`GLOSSARY.md`](../GLOSSARY.md), and architectural decisions are in [`docs/adr/`](adr/).
+**Status:** v0.3 (2026-11-25): all auction work moves to the website ([ADR-0002](adr/0002-auction-work-on-the-website.md)). v0.2 was grilled on 2026-11-16. Vocabulary is fixed in [`GLOSSARY.md`](../GLOSSARY.md), and architectural decisions are in [`docs/adr/`](adr/).
 **Source:** Design meeting between Q (MHBA VP, developer) and Jessica Marshall-Kurysh (banquet auction lead), November 2026, plus a walkthrough of the 2026 auction spreadsheet and Zeffy's auction feature, then a `/grill-with-docs` session.
 **Target event:** 2027 annual banquet, **February 20, 2027**. Intake lock: **February 8, 2027**.
 
@@ -24,6 +24,8 @@ The banquet auction is run from an Excel workbook that one volunteer builds each
 
 A WordPress plugin on mnbeekeepers.com that replaces the spreadsheet as the system of record for the banquet auction, from donation intake through checkout and the post-event thank-yous.
 
+Everyone who works the auction does it on logged-in **Auction pages** on the website (under `/auction/`), not in the WordPress dashboard. The pages work on a phone, tablet or laptop. Only site administrators use wp-admin.
+
 - **Before the Event:** Items are recorded as they're pledged or received, imported in bulk from the donor spreadsheet, or fed in through Claude via MCP. Each Item gets a system-assigned number. Items are grouped into Packages, and a standalone Item is a Package of one. About a week before the banquet, the auction lead and the auctioneer assign each Package a Sale method (Live, Silent or Raffle). Bid sheets and the live run sheet are printed from the system. Paddles are pre-assigned in the Zeffy registration export, imported, and printed on labels that attendees pick up on the way in.
 - **At the Event:** volunteers record each Sale against a Package as Paddle, units and amount. A Package holding a single Item with quantity above one can be sold in parts to several winners. Walk-ins get a Paddle at the door. Nothing added after the intake lock can be auctioned.
 - **At checkout:** a volunteer enters one or more Paddle numbers and sees everything they won, with live, silent and grand totals. The volunteer records the Payment, and an itemised receipt is emailed. Winners take their items home at checkout. The plugin doesn't handle money.
@@ -33,6 +35,12 @@ Online/QR bidding by people who aren't in the room (Zeffy-style) is a **later ph
 
 ## User Stories
 
+### Getting in
+
+52. As an auction committee member or volunteer, I want to log in to the website and see an Auction link that takes me to the Auction pages, so that I never need the WordPress dashboard.
+53. As a member who is given an auction role, I want to keep my membership access, so that helping with the auction doesn't change my membership.
+54. As anyone working the auction, I want every Auction page to work on my phone, so that I can use whatever device I have with me.
+
 ### Donation intake and cataloguing
 
 1. As an auction committee member, I want to record a donated Item with its description, quantity, estimated value (for the whole quantity), and Donor, so that every Item is known before the banquet.
@@ -41,7 +49,7 @@ Online/QR bidding by people who aren't in the room (Zeffy-style) is a **later ph
 4. As an auction committee member, I want to record, per Donor per Event, when the Donor was asked, pledged, delivered and thanked, and who on the committee owns that Donor contact, so that I can see what's still outstanding.
 5. As an auction committee member, I want to record where an Item is physically located (e.g. at a member's home), so that we can collect everything before the Event.
 6. As an auction committee member, I want to mark each Item as Pledged or Received, so that I can chase Items that haven't arrived.
-7. As an auction committee member, I want to attach a photo to an Item, so that it can be shown on bid sheets and in a future online catalogue.
+7. As an auction committee member, I want to attach a photo to an Item, taken with my phone's camera if I like, so that it can be shown on bid sheets and in a future online catalogue.
 8. As the auction lead, I want to import Items in bulk from the donor spreadsheet, with a preview of what will be added and any row errors or likely duplicates before I confirm, so that I don't retype what donors already submitted.
 9. As the auction lead, I want to add and update Donors, Items and Packages by talking to Claude (through MCP), so that cataloguing a pile of donations is fast.
 10. As the auction lead, I want a list of past Donors not yet asked this Event, with their past Items and results, so that we can ask them again.
@@ -103,6 +111,7 @@ Online/QR bidding by people who aren't in the room (Zeffy-style) is a **later ph
 ## Implementation Decisions
 
 - **Platform: a WordPress plugin on mnbeekeepers.com,** not a standalone web app. Jessica preferred a plugin for long-term maintainability.
+- **All auction work happens on the website** ([ADR-0002](adr/0002-auction-work-on-the-website.md)). The Auction pages are Gutenberg block pages under `/auction/`, one per area (catalogue, sales, checkout…), each holding one plugin block. Screens are JavaScript that read and write through the plugin's REST API; the business rules stay in PHP behind it. Event-night screens are designed phone-first, the catalogue and printing laptop-first, and all of them work at phone width. The catalogue screen is a searchable list where tapping an Item opens its form (side by side on a laptop), as chosen from a prototype. The wp-admin screens stay as a frozen fallback for administrators.
 - **Rollout: "crawl, walk, run".** v1 replaces the spreadsheet for in-room live and silent auctions, operated by volunteers. Attendees don't touch the system in v1.
 - **Online/QR bidding is phase 2.** The data model (Packages, starting bid, increment, photos, open/close windows) should support it later.
 - **Storage:** Donors, Items and Packages are custom post types, and Event is a taxonomy term. Paddles, Sales, Payments, Raffle results and Donor contacts live in custom tables. See [ADR-0001](adr/0001-catalogue-as-posts-transactions-as-tables.md).
@@ -112,12 +121,12 @@ Online/QR bidding by people who aren't in the room (Zeffy-style) is a **later ph
 - **Payments:** separate records covering one or more Paddles, applied to the covered Paddles in order. Balance = Sales − Payments, and can go negative (credit owed). "Unpaid" is a positive Balance, not a payment method. Money is collected outside the system.
 - **Receipts:** an itemised receipt is emailed via `wp_mail()` (production uses WP Mail SMTP) on each Payment, with Resend and Send statement buttons. There is no tax-deductibility language.
 - **Raffle:** Raffle Packages are catalogued and thanked. An optional Raffle result records the winner and ticket money raised and is never billed. (Pending the raffle organizer's confirmation of per-Package drawings; non-blocking.)
-- **Roles:** *Auction volunteer* (record Sales, issue Walk-in Paddles, take Payments, send receipts) and *Auction manager* (also manage the catalogue, imports, intake lock, Close Event, reports). Both see all contact details; MHBA's community is small and doesn't need PII hidden from volunteers.
+- **Roles:** *Auction volunteer* (record Sales, issue Walk-in Paddles, take Payments, send receipts) and *Auction manager* (also manage the catalogue, imports, intake lock, Close Event, reports). Both see all contact details; MHBA's community is small and doesn't need PII hidden from volunteers. An auction role sits alongside a member's s2Member level, never replacing it. After login, auction-role users get an Auction link in the site menu and land on `/auction/`; they don't see the admin bar and are kept out of wp-admin.
 - **Imports:** CSV with a preview-then-confirm step. The Zeffy import matches on Paddle number and never deletes a Paddle that has Sales. The Item import only adds new Items and warns about likely duplicates. No live integrations.
 - **MCP abilities** (following `mhba-content-abilities`): create, update and search Donors, Items and Packages, plus read-only reports. No MCP writes to Sales or Payments.
 - **Member link:** manual, via `/wp-json/mhba/v1/members`. No auto-matching on import.
 - **Connectivity:** online-only screens. The fallback is paper: bid sheets plus a pre-printed live Sale slip pad, keyed in when the connection returns. No offline sync.
-- **Caching:** event-night, checkout and admin screens are excluded from WP Rocket and Cloudflare page caching.
+- **Caching:** everything under `/auction/` bypasses WP Rocket and Cloudflare page caching (the plugin sends no-cache headers, plus one exclusion rule in each cache). Screens fetch on demand and poll slowly, if at all.
 - **Data retention:** Paddle personal details are kept indefinitely as organisational records. No automatic anonymisation in v1.
 
 ## Release Plan
@@ -126,7 +135,7 @@ Development uses fake test data. The real Item and Zeffy data arrives close to t
 
 | Release | Target | Scope |
 |---|---|---|
-| R1 | mid-December 2026 | Event, Donors, Items, Packages, Item CSV import, MCP catalogue abilities |
+| R1 | early January 2027 | Auction roles alongside s2Member levels; the Auction pages (login, menu link, `/auction/` landing); Events, Donors, Items and Packages on the website; Item CSV import; MCP catalogue abilities. The catalogue's domain rules, numbering and REST, plus the wp-admin screens, were built before ADR-0002. |
 | R2 | mid-January 2027 | Paddles + Zeffy import, Sale method, live run order, bid sheet and run sheet printing, intake lock |
 | R3 | February 8, 2027 | Sale entry, Walk-ins, voids, checkout, Payments, emailed receipts, Close Event |
 | Rehearsal | week of February 12, 2027 | Mock auction with anonymised 2026 data |
@@ -148,7 +157,8 @@ Development uses fake test data. The real Item and Zeffy data arrives close to t
   - Close Event marks leftovers Unsold and freezes Sales.
   - Zeffy re-import updates without deleting Paddles with Sales.
   - Non-ASCII names round-tripping through the latin1 production database, in both posts and custom tables.
-- PHPUnit runs in the wp-env tests container. There are no existing tests in this repo yet.
+- PHPUnit runs in the wp-env tests container (`npm run test`).
+- The Auction pages' JavaScript gets no unit tests in v1: the rules it relies on are tested at the REST seam. Each UI ticket ends with a hands-on demo at phone width.
 - An end-to-end rehearsal with the 2026 spreadsheet's data (anonymised), run as a mock auction the week of February 12.
 
 ## Out of Scope (v1)
