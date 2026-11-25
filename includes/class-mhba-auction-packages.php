@@ -23,6 +23,9 @@ class MHBA_Auction_Packages {
 	/** Event term meta: the last Package number handed out in that Event. */
 	const LAST_NUMBER = 'mhba_auction_last_package_number';
 
+	/** The statuses of Packages an Item can move into (not the Trash, not auto-drafts). */
+	const OPEN_STATUSES = array( 'publish', 'draft', 'pending', 'private' );
+
 	/**
 	 * Packages of Items being deleted, by Item ID: the Item's meta is gone
 	 * by the time it's deleted, so its Package is noted just before.
@@ -30,6 +33,14 @@ class MHBA_Auction_Packages {
 	 * @var array<int, int>
 	 */
 	private static array $deleting = array();
+
+	/**
+	 * The Packages Items are leaving, by Item ID, noted just before the
+	 * Item's Package changes.
+	 *
+	 * @var array<int, int>
+	 */
+	private static array $leaving = array();
 
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
@@ -44,6 +55,9 @@ class MHBA_Auction_Packages {
 		add_filter( 'map_meta_cap', array( __CLASS__, 'keep_packages_holding_items' ), 10, 4 );
 		add_filter( 'pre_trash_post', array( __CLASS__, 'refuse_to_trash_while_holding_items' ), 10, 2 );
 		add_filter( 'pre_delete_post', array( __CLASS__, 'refuse_to_delete_while_holding_items' ), 10, 2 );
+		add_filter( 'update_post_metadata', array( __CLASS__, 'keep_package_of_one' ), 10, 4 );
+		add_action( 'update_post_meta', array( __CLASS__, 'note_package_left' ), 10, 3 );
+		add_action( 'updated_post_meta', array( __CLASS__, 'remove_if_emptied' ), 10, 3 );
 	}
 
 	/**
@@ -129,6 +143,64 @@ class MHBA_Auction_Packages {
 	}
 
 	/**
+	 * An Item alone in its Package that asks for a Package of its own (0)
+	 * already has one: keep it, rather than swap it for a new number.
+	 *
+	 * @param bool|null $check      Null to go ahead; anything else skips the write.
+	 * @param int       $object_id  The post.
+	 * @param string    $meta_key   The meta key.
+	 * @param mixed     $meta_value The new value.
+	 * @return bool|null
+	 */
+	public static function keep_package_of_one( $check, $object_id, $meta_key, $meta_value ) {
+		if ( MHBA_Auction_Items::PACKAGE !== $meta_key || 0 !== absint( $meta_value ) ) {
+			return $check;
+		}
+		$package_id = self::package_id( (int) $object_id );
+		return $package_id && array( (int) $object_id ) === self::items( $package_id, true ) ? true : $check;
+	}
+
+	/**
+	 * Note the Package an Item is about to leave: its old value is gone once
+	 * the meta is written.
+	 *
+	 * @param int    $meta_id   The meta row.
+	 * @param int    $object_id The post.
+	 * @param string $meta_key  The meta key.
+	 */
+	public static function note_package_left( $meta_id, $object_id, $meta_key ): void {
+		if ( MHBA_Auction_Items::PACKAGE === $meta_key ) {
+			self::$leaving[ (int) $object_id ] = self::package_id( (int) $object_id );
+		}
+	}
+
+	/**
+	 * A Package an Item left holding no other Item is removed for good (to
+	 * the Trash, if it still holds a trashed Item). Its
+	 * number isn't reused: the Event's counter only goes up.
+	 *
+	 * @param int    $meta_id   The meta row.
+	 * @param int    $object_id The post.
+	 * @param string $meta_key  The meta key.
+	 */
+	public static function remove_if_emptied( $meta_id, $object_id, $meta_key ): void {
+		if ( MHBA_Auction_Items::PACKAGE !== $meta_key ) {
+			return;
+		}
+		$package_id = self::$leaving[ (int) $object_id ] ?? 0;
+		unset( self::$leaving[ (int) $object_id ] );
+		if ( ! $package_id || self::items( $package_id ) ) {
+			return;
+		}
+		if ( self::items( $package_id, true ) ) {
+			// Only trashed Items are left: it waits in the Trash with them.
+			wp_trash_post( $package_id );
+		} else {
+			wp_delete_post( $package_id, true );
+		}
+	}
+
+	/**
 	 * A Package comes back from the Trash as it was (published), not as a
 	 * draft, core's default since WordPress 5.6.
 	 *
@@ -164,6 +236,17 @@ class MHBA_Auction_Packages {
 			$total += (float) get_post_meta( $item_id, MHBA_Auction_Items::ESTIMATED_VALUE, true );
 		}
 		return round( $total, 2 );
+	}
+
+	/**
+	 * Whether the Package can be sold in parts: only a Package of one Item
+	 * with a quantity above 1 can (e.g. 6 pairs of mittens). Any other sells whole.
+	 *
+	 * @param int $package_id The Package.
+	 */
+	public static function sells_in_parts( int $package_id ): bool {
+		$items = self::items( $package_id );
+		return 1 === count( $items ) && (int) get_post_meta( $items[0], MHBA_Auction_Items::QUANTITY, true ) > 1;
 	}
 
 	/**
@@ -216,6 +299,30 @@ class MHBA_Auction_Packages {
 	}
 
 	/**
+	 * Why an Item can't move into a Package, or null if it can. The one rule
+	 * for both REST and the edit screen. 0 asks for a new Package of its
+	 * own; otherwise the Package must be in the Event the Item will be in.
+	 *
+	 * @param int   $item_id    The Item, 0 if it's new.
+	 * @param mixed $package_id The Package asked for.
+	 * @param int   $event_id   The Event the Item will be in once saved.
+	 */
+	public static function invalid_move( int $item_id, $package_id, int $event_id ): ?string {
+		$package_id = is_numeric( $package_id ) ? (int) $package_id : -1;
+		if ( 0 === $package_id || ( $item_id && self::package_id( $item_id ) === $package_id ) ) {
+			return null;
+		}
+		$package = $package_id > 0 ? get_post( $package_id ) : null;
+		if ( ! $package || self::POST_TYPE !== $package->post_type || ! in_array( $package->post_status, self::OPEN_STATUSES, true ) ) {
+			return __( 'Please choose one of the Packages.', 'mhba-auction-tracker' );
+		}
+		if ( MHBA_Auction_Items::event_id( $package_id ) !== $event_id ) {
+			return __( "An Item can only join a Package in the Item's own Event.", 'mhba-auction-tracker' );
+		}
+		return null;
+	}
+
+	/**
 	 * Keep an Item in a Package, in the Item's Event: a new Item gets a
 	 * Package of one, titled after it. Called once the Item is fully saved.
 	 *
@@ -224,7 +331,8 @@ class MHBA_Auction_Packages {
 	 */
 	public static function hold( int $item_id, ?string $previous_title = null ): void {
 		$package_id = self::package_id( $item_id );
-		if ( ! $package_id ) {
+		// A new Item, or one gone to another Event without the rest of its Package.
+		if ( ! $package_id || self::shared_across_events( $package_id, $item_id ) ) {
 			$package_id = self::create_package_of_one( $item_id );
 			if ( ! $package_id ) {
 				return;
@@ -237,6 +345,14 @@ class MHBA_Auction_Packages {
 			wp_untrash_post( $package_id );
 		}
 		self::follow_items_event( $package_id, $item_id );
+	}
+
+	/**
+	 * Whether the Package holds other Items and is in another Event than this one.
+	 */
+	private static function shared_across_events( int $package_id, int $item_id ): bool {
+		return array( $item_id ) !== self::items( $package_id )
+			&& MHBA_Auction_Items::event_id( $package_id ) !== MHBA_Auction_Items::event_id( $item_id );
 	}
 
 	/**

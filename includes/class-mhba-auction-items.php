@@ -123,6 +123,22 @@ class MHBA_Auction_Items {
 	}
 
 	/**
+	 * The Event an Item will be in once saved: the one asked for, else the
+	 * one it's in, else the Current Event (see put_in_current_event_if_none).
+	 *
+	 * @param int        $item_id   The Item, 0 if it's new.
+	 * @param mixed|null $requested Event IDs sent with the save, null if none were.
+	 */
+	public static function event_after_save( int $item_id, $requested ): int {
+		$event_id = is_array( $requested ) ? absint( reset( $requested ) ) : ( $item_id ? self::event_id( $item_id ) : 0 );
+		if ( $event_id ) {
+			return $event_id;
+		}
+		$current = MHBA_Auction_Events::current();
+		return $current ? $current->term_id : 0;
+	}
+
+	/**
 	 * Give the Item the next number in its Event, unless it already has a
 	 * number from that Event. An Item moved to another Event gets that
 	 * Event's next number; one with no Event has no number (0).
@@ -189,8 +205,6 @@ class MHBA_Auction_Items {
 		$message = null;
 		if ( array_key_exists( self::NUMBER, $meta ) ) {
 			$message = __( 'Item numbers are assigned automatically and cannot be set.', 'mhba-auction-tracker' );
-		} elseif ( array_key_exists( self::PACKAGE, $meta ) ) {
-			$message = __( "An Item's Package is assigned automatically and cannot be set.", 'mhba-auction-tracker' );
 		} elseif ( is_array( $request[ MHBA_Auction_Events::TAXONOMY ] ) && count( $request[ MHBA_Auction_Events::TAXONOMY ] ) > 1 ) {
 			$message = __( 'An Item belongs to one Event.', 'mhba-auction-tracker' );
 		} else {
@@ -200,6 +214,10 @@ class MHBA_Auction_Items {
 					break;
 				}
 			}
+		}
+		if ( null === $message && array_key_exists( self::PACKAGE, $meta ) ) {
+			$item_id = (int) ( $prepared_post->ID ?? 0 );
+			$message = MHBA_Auction_Packages::invalid_move( $item_id, $meta[ self::PACKAGE ], self::event_after_save( $item_id, $request[ MHBA_Auction_Events::TAXONOMY ] ) );
 		}
 
 		if ( null === $message ) {
@@ -353,12 +371,13 @@ class MHBA_Auction_Items {
 			self::POST_TYPE,
 			self::PACKAGE,
 			array(
-				'type'          => 'integer',
-				'single'        => true,
-				'default'       => 0,
-				// Only MHBA_Auction_Packages writes it.
-				'auth_callback' => '__return_false',
-				'show_in_rest'  => true,
+				'type'              => 'integer',
+				'single'            => true,
+				'default'           => 0,
+				// 0 asks for a new Package of its own (MHBA_Auction_Packages::hold).
+				'sanitize_callback' => 'absint',
+				'auth_callback'     => static fn () => current_user_can( $manage ),
+				'show_in_rest'      => true,
 			)
 		);
 	}
