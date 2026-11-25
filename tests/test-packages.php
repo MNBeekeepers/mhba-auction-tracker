@@ -319,4 +319,64 @@ class Test_MHBA_Auction_Packages extends WP_Test_REST_TestCase {
 		$this->assertSame( 403, $this->dispatch( 'GET', self::PACKAGES )->get_status() );
 		$this->assertSame( 403, $this->dispatch( 'GET', self::PACKAGES . '/' . $package_id )->get_status() );
 	}
+
+	/**
+	 * Packages → Trash → Delete Permanently (or Empty Trash) after the Item
+	 * was trashed: the Package goes, and the Item gets a new Package of one
+	 * if it's ever restored.
+	 */
+	public function test_a_trashed_package_whose_item_is_trashed_can_be_deleted_and_the_item_restored() {
+		$this->create_event( '2027 Banquet' );
+		$this->create_item( 'Smoker' );
+		$item       = $this->create_item( 'Jar of honey' );
+		$package_id = $this->package_of( $item )['id'];
+		wp_trash_post( $item );
+
+		$this->assertSame( 200, $this->dispatch( 'DELETE', self::PACKAGES . '/' . $package_id, array( 'force' => true ) )->get_status() );
+		$this->assertNull( get_post( $package_id ) );
+
+		wp_untrash_post( $item );
+		$package = $this->package_of( $item );
+		$this->assertNotSame( $package_id, $package['id'] );
+		$this->assertSame( 'Jar of honey', $package['title']['raw'] );
+		$this->assertSame( 3, $package['meta'][ MHBA_Auction_Packages::NUMBER ] );
+	}
+
+	public function test_saving_an_item_again_keeps_its_one_package() {
+		$this->create_event( '2027 Banquet' );
+		$item       = $this->create_item();
+		$package_id = $this->package_of( $item )['id'];
+
+		$this->dispatch( 'POST', self::ITEMS . '/' . $item, array( 'meta' => array( MHBA_Auction_Items::QUANTITY => 2 ) ) );
+		wp_update_post(
+			array(
+				'ID'         => $item,
+				'post_title' => 'Two jars of honey',
+			)
+		);
+
+		$this->assertSame( $package_id, $this->package_of( $item )['id'] );
+		$this->assertSame( 1, (int) wp_count_posts( MHBA_Auction_Packages::POST_TYPE )->publish );
+	}
+
+	/**
+	 * The edit screen (a crafted post.php request) or other code can send
+	 * Events for a Package; it stays in its Item's Event.
+	 */
+	public function test_a_package_saved_with_another_event_outside_rest_stays_in_its_items_event() {
+		$first      = $this->create_event( '2027 Banquet' );
+		$second     = $this->create_event( '2028 Banquet' );
+		$package_id = $this->package_of( $this->create_item() )['id'];
+
+		wp_update_post(
+			array(
+				'ID'        => $package_id,
+				'tax_input' => array( MHBA_Auction_Events::TAXONOMY => array( $second ) ),
+			)
+		);
+
+		$package = $this->read( self::PACKAGES, $package_id );
+		$this->assertSame( array( $first ), $package[ MHBA_Auction_Events::TAXONOMY ] );
+		$this->assertSame( 1, $package['meta'][ MHBA_Auction_Packages::NUMBER ] );
+	}
 }

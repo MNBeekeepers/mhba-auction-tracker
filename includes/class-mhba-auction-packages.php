@@ -36,6 +36,7 @@ class MHBA_Auction_Packages {
 		add_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( __CLASS__, 'start_numbering' ) );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_title_as_plain_text' ), 10, 3 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
+		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 2 );
 		add_action( 'trashed_post', array( __CLASS__, 'trash_with_item' ) );
 		add_filter( 'wp_untrash_post_status', array( __CLASS__, 'restore_previous_status' ), 10, 3 );
 		add_action( 'before_delete_post', array( __CLASS__, 'note_package_of_deleted_item' ) );
@@ -91,15 +92,17 @@ class MHBA_Auction_Packages {
 	}
 
 	/**
-	 * Deleting for good is refused while the Package holds any Item, even
-	 * one in the Trash, which would come back without a Package.
+	 * Deleting for good is refused on the same terms, so the capability
+	 * check and this guard never disagree (core would stop with "Error in
+	 * deleting the item."). An Item in the Trash doesn't count: if it's
+	 * restored after its Package was deleted, it gets a new Package of one.
 	 *
 	 * @param WP_Post|false|null $delete Null to go ahead; anything else stops core.
 	 * @param WP_Post            $post   The post about to be deleted.
 	 * @return WP_Post|false|null
 	 */
 	public static function refuse_to_delete_while_holding_items( $delete, $post ) {
-		return self::POST_TYPE === $post->post_type && self::items( $post->ID, true ) ? false : $delete;
+		return self::POST_TYPE === $post->post_type && self::items( $post->ID ) ? false : $delete;
 	}
 
 	/**
@@ -233,6 +236,30 @@ class MHBA_Auction_Packages {
 			// The Item is back from the Trash: so is its Package.
 			wp_untrash_post( $package_id );
 		}
+		self::follow_items_event( $package_id, $item_id );
+	}
+
+	/**
+	 * A Package saved some other way (its edit screen, other code) stays in
+	 * its Item's Event, whatever Events were sent with it.
+	 *
+	 * @param int     $post_id The post.
+	 * @param WP_Post $post    The post.
+	 */
+	public static function after_save( $post_id, $post ): void {
+		if ( self::POST_TYPE !== $post->post_type ) {
+			return;
+		}
+		$items = self::items( (int) $post_id );
+		if ( $items ) {
+			self::follow_items_event( (int) $post_id, $items[0] );
+		}
+	}
+
+	/**
+	 * Put the Package in its Item's Event, numbered there.
+	 */
+	private static function follow_items_event( int $package_id, int $item_id ): void {
 		$event_id = MHBA_Auction_Items::event_id( $item_id );
 		wp_set_object_terms( $package_id, $event_id ? array( $event_id ) : array(), MHBA_Auction_Events::TAXONOMY );
 		MHBA_Auction_Event_Numbering::number( $package_id, $event_id, self::LAST_NUMBER, self::NUMBER, self::NUMBER_EVENT );

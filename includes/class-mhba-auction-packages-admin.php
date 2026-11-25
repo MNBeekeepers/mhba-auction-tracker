@@ -150,6 +150,8 @@ class MHBA_Auction_Packages_Admin {
 	 */
 	private static function render_items( int $package_id ): void {
 		$items = MHBA_Auction_Packages::items( $package_id );
+		// One query for the Items' titles and one for their numbers, not one per Item.
+		_prime_post_caches( $items, false, false );
 		update_meta_cache( 'post', $items );
 		$lines = array();
 		foreach ( $items as $item_id ) {

@@ -88,6 +88,17 @@ class MHBA_Auction_Items_Admin {
 			: '<em>' . esc_html__( 'Assigned when the Item is saved in an Event.', 'mhba-auction-tracker' ) . '</em>';
 		echo '</td></tr>';
 
+		// Read-only: a new Item gets a Package of one when it's saved.
+		self::row_start( '', __( 'Package', 'mhba-auction-tracker' ) );
+		$package_id = MHBA_Auction_Packages::package_id( $post->ID );
+		if ( $package_id ) {
+			$label = MHBA_Auction_Packages::label( $package_id );
+			echo '<a href="' . esc_url( (string) get_edit_post_link( $package_id ) ) . '">' . esc_html( $label ? $label : get_post_field( 'post_title', $package_id, 'raw' ) ) . '</a>';
+		} else {
+			echo '<em>' . esc_html__( 'A Package of one is made when the Item is saved.', 'mhba-auction-tracker' ) . '</em>';
+		}
+		echo '</td></tr>';
+
 		self::row_start( self::EVENT_FIELD, __( 'Event', 'mhba-auction-tracker' ) );
 		$event_id = MHBA_Auction_Items::event_id( $post->ID );
 		$events   = get_terms(
