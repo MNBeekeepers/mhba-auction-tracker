@@ -38,6 +38,13 @@ class Test_MHBA_Auction_Roles extends WP_UnitTestCase {
 		$this->assertTrue( user_can( $this->user_with_role( MHBA_Auction_Roles::MANAGER ), MHBA_Auction_Capabilities::MANAGE ) );
 	}
 
+	public function test_auction_managers_can_upload_item_photos_and_volunteers_cannot() {
+		$this->activate_plugin();
+
+		$this->assertTrue( user_can( $this->user_with_role( MHBA_Auction_Roles::MANAGER ), 'upload_files' ) );
+		$this->assertFalse( user_can( $this->user_with_role( MHBA_Auction_Roles::VOLUNTEER ), 'upload_files' ) );
+	}
+
 	public function test_activation_creates_an_auction_volunteer_role_for_event_night_only() {
 		$this->activate_plugin();
 		$volunteer = $this->user_with_role( MHBA_Auction_Roles::VOLUNTEER );
