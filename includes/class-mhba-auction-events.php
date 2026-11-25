@@ -26,20 +26,20 @@ class MHBA_Auction_Events {
 			self::TAXONOMY,
 			array(),
 			array(
-				'labels'       => array(
+				'labels'                => array(
 					'name'          => __( 'Events', 'mhba-auction-tracker' ),
 					'singular_name' => __( 'Event', 'mhba-auction-tracker' ),
 				),
-				'public'       => false,
-				'show_ui'      => true,
+				'public'                => false,
+				'show_ui'               => true,
 				'show_in_rest'          => true,
 				'rest_controller_class' => 'MHBA_Auction_REST_Events_Controller',
-				'hierarchical' => false,
+				'hierarchical'          => false,
 				// Items pick their one Event from a select in their details box;
 				// core's tag box, quick edit and bulk edit would allow several.
-				'meta_box_cb'        => false,
-				'show_in_quick_edit' => false,
-				'capabilities' => array(
+				'meta_box_cb'           => false,
+				'show_in_quick_edit'    => false,
+				'capabilities'          => array(
 					'manage_terms' => MHBA_Auction_Capabilities::MANAGE,
 					'edit_terms'   => MHBA_Auction_Capabilities::MANAGE,
 					'delete_terms' => MHBA_Auction_Capabilities::MANAGE,
