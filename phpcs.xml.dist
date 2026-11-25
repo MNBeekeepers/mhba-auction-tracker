@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<ruleset name="MHBA Auction Tracker">
+	<description>WordPress Coding Standards (WordPress-Extra: core style plus escaping, sanitising, nonce and SQL checks) for this plugin. Run with `npm run lint`; fix what can be fixed automatically with `npm run lint:fix`.</description>
+
+	<file>.</file>
+	<exclude-pattern>/vendor/*</exclude-pattern>
+	<exclude-pattern>/node_modules/*</exclude-pattern>
+	<exclude-pattern>/build/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+
+	<config name="minimum_wp_version" value="7.0"/>
+	<config name="testVersion" value="8.4-"/>
+
+	<rule ref="WordPress-Extra"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="mhba-auction-tracker"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="mhba_auction"/>
+				<element value="MHBA_Auction"/>
+				<element value="MHBA_AUCTION"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.WP.Capabilities">
+		<properties>
+			<property name="custom_capabilities" type="array">
+				<element value="mhba_auction_manage"/>
+				<element value="mhba_auction_run_event"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!--
+	Tests: PHPUnit's naming (test-*.php holding Test_* classes), and tests
+	that fake requests ($_GET/$_POST), call core hooks by their real names,
+	use retired capabilities on purpose, and write to STDERR.
+	-->
+	<rule ref="WordPress.Files.FileName.InvalidClassFileName">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.Security.NonceVerification">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.NamingConventions.ValidHookName">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.WP.Capabilities.Unknown">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>/tests/bootstrap.php</exclude-pattern>
+	</rule>
+</ruleset>

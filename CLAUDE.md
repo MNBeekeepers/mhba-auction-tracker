@@ -15,7 +15,8 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
   - `npm run env:start` / `npm run env:stop` — site at http://localhost:8888 (admin/password), tests site at :8889
   - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container
   - `npm run test` — the PHPUnit suite (`tests/test-*.php`, WordPress's own test library) in the tests container. Pass PHPUnit args after `--`, e.g. `npm run test -- --filter current_event`
-  - `npm run composer -- install` — install the PHPUnit dev dependencies into `vendor/` (once, or after `composer.json` changes)
+  - `npm run lint` — WordPress Coding Standards (`phpcs.xml.dist`); `npm run lint:fix` fixes what it can. CI (`.github/workflows/ci.yml`) runs lint and tests on every PR
+  - `npm run composer -- install` — install the PHPUnit and PHPCS dev dependencies into `vendor/` (once, or after `composer.json` changes)
   - `npm run build:zip` — release zip in `build/`, built from committed files only (see `.gitattributes`)
 - The repo root is the plugin directory (`mhba-auction-tracker/`); main file `mhba-auction-tracker.php`.
 
@@ -25,6 +26,7 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
 - Prefix everything `mhba_auction_` / `MHBA_Auction` / text domain `mhba-auction-tracker`.
 - Escape on output, sanitize on input, check capabilities on every write path.
 - Never number-prefix new folders or files.
+- **CODING_STANDARDS.md**: read before adding a catalogue post type, a REST or edit-screen save path, raw SQL, or tests for them. It holds the WordPress pitfalls and the review rules.
 
 ## Data sensitivity
 Bidder data (names, emails, phones, paddle numbers, amounts owed/paid) is member PII. Never commit real bidder or member data — fixtures use obviously fake data. `.gitignore` excludes CSV/XLSX exports, zips, logs and `.env`. Before pushing, check staged files for real emails.

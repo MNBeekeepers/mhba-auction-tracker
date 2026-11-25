@@ -77,7 +77,14 @@ class MHBA_Auction_Items {
 	 * stays in the Event it's numbered in, or the first if it isn't yet.
 	 */
 	private static function keep_one_event( int $item_id ): void {
-		$ids = wp_get_object_terms( $item_id, MHBA_Auction_Events::TAXONOMY, array( 'fields' => 'ids', 'orderby' => 'term_id' ) );
+		$ids = wp_get_object_terms(
+			$item_id,
+			MHBA_Auction_Events::TAXONOMY,
+			array(
+				'fields'  => 'ids',
+				'orderby' => 'term_id',
+			)
+		);
 		if ( ! is_array( $ids ) || count( $ids ) < 2 ) {
 			return;
 		}
@@ -153,21 +160,33 @@ class MHBA_Auction_Items {
 	private static function claim_next_number( int $event_id ): int {
 		global $wpdb;
 
-		$raise = $wpdb->prepare(
-			"UPDATE {$wpdb->termmeta} SET meta_value = LAST_INSERT_ID( meta_value + 1 ) WHERE term_id = %d AND meta_key = %s",
-			$event_id,
-			self::LAST_NUMBER
-		);
-		if ( 1 !== (int) $wpdb->query( $raise ) ) {
+		if ( 1 !== self::raise_counter( $event_id ) ) {
 			// No counter yet: make it, then raise it. Never read
 			// LAST_INSERT_ID() after an UPDATE that changed nothing: it
 			// would be a stale value from an earlier statement.
 			self::start_numbering( $event_id );
-			$wpdb->query( $raise );
+			self::raise_counter( $event_id );
 		}
-		$number = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' );
+		$number = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- reads this connection's claimed value; caching it would be wrong.
 		wp_cache_delete( $event_id, 'term_meta' );
 		return $number;
+	}
+
+	/**
+	 * Raise the Event's counter by one, keeping the new value for
+	 * LAST_INSERT_ID(). Returns the number of counter rows changed.
+	 */
+	private static function raise_counter( int $event_id ): int {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the atomic claim must hit the database; the term meta cache is cleared by the caller.
+		return (int) $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->termmeta} SET meta_value = LAST_INSERT_ID( meta_value + 1 ) WHERE term_id = %d AND meta_key = %s",
+				$event_id,
+				self::LAST_NUMBER
+			)
+		);
 	}
 
 	/**
@@ -275,31 +294,31 @@ class MHBA_Auction_Items {
 	public static function fields(): array {
 		return array(
 			self::DONOR           => array(
-				'label'   => __( 'Donor', 'mhba-auction-tracker' ),
+				'label'    => __( 'Donor', 'mhba-auction-tracker' ),
 				'type'     => 'integer',
 				'default'  => 0,
 				'sanitize' => 'absint',
 			),
 			self::QUANTITY        => array(
-				'label'   => __( 'Quantity', 'mhba-auction-tracker' ),
+				'label'    => __( 'Quantity', 'mhba-auction-tracker' ),
 				'type'     => 'integer',
 				'default'  => 1,
 				'sanitize' => 'absint',
 			),
 			self::ESTIMATED_VALUE => array(
-				'label'   => __( 'Estimated value', 'mhba-auction-tracker' ),
+				'label'    => __( 'Estimated value', 'mhba-auction-tracker' ),
 				'type'     => 'number',
 				'default'  => 0,
 				'sanitize' => static fn ( $value ): float => round( (float) $value, 2 ),
 			),
 			self::STATUS          => array(
-				'label'   => __( 'Pledged or Received', 'mhba-auction-tracker' ),
+				'label'    => __( 'Pledged or Received', 'mhba-auction-tracker' ),
 				'type'     => 'string',
 				'default'  => self::PLEDGED,
 				'sanitize' => 'sanitize_key',
 			),
 			self::LOCATION        => array(
-				'label'   => __( 'Location', 'mhba-auction-tracker' ),
+				'label'    => __( 'Location', 'mhba-auction-tracker' ),
 				'type'     => 'string',
 				'default'  => '',
 				'sanitize' => 'sanitize_text_field',
@@ -314,7 +333,7 @@ class MHBA_Auction_Items {
 			self::POST_TYPE,
 			array(
 				'labels'                => array(
-					'name'          => __( 'Items', 'mhba-auction-tracker' ),
+					'name'                  => __( 'Items', 'mhba-auction-tracker' ),
 					'singular_name'         => __( 'Item', 'mhba-auction-tracker' ),
 					'add_new_item'          => __( 'Add Item', 'mhba-auction-tracker' ),
 					'edit_item'             => __( 'Edit Item', 'mhba-auction-tracker' ),
@@ -355,12 +374,12 @@ class MHBA_Auction_Items {
 				self::POST_TYPE,
 				$key,
 				array(
-					'type'          => $field['type'],
-					'single'        => true,
+					'type'              => $field['type'],
+					'single'            => true,
 					'default'           => $field['default'],
 					'sanitize_callback' => $field['sanitize'],
-					'auth_callback' => static fn () => current_user_can( $manage ),
-					'show_in_rest'  => true,
+					'auth_callback'     => static fn () => current_user_can( $manage ),
+					'show_in_rest'      => true,
 				)
 			);
 		}

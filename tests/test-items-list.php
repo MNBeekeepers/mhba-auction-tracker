@@ -37,7 +37,14 @@ class Test_MHBA_Auction_Items_List extends WP_UnitTestCase {
 	}
 
 	private function create_event( string $name ): WP_Term {
-		return get_term( self::factory()->term->create( array( 'taxonomy' => MHBA_Auction_Events::TAXONOMY, 'name' => $name ) ) );
+		return get_term(
+			self::factory()->term->create(
+				array(
+					'taxonomy' => MHBA_Auction_Events::TAXONOMY,
+					'name'     => $name,
+				)
+			)
+		);
 	}
 
 	private function create_item( string $description, WP_Term $event ): int {
@@ -65,7 +72,14 @@ class Test_MHBA_Auction_Items_List extends WP_UnitTestCase {
 	}
 
 	public function test_the_list_shows_number_description_donor_quantity_value_status_and_event() {
-		$columns = apply_filters( 'manage_' . MHBA_Auction_Items::POST_TYPE . '_posts_columns', array( 'cb' => '<input type="checkbox" />', 'title' => 'Title', 'date' => 'Date' ) );
+		$columns = apply_filters(
+			'manage_' . MHBA_Auction_Items::POST_TYPE . '_posts_columns',
+			array(
+				'cb'    => '<input type="checkbox" />',
+				'title' => 'Title',
+				'date'  => 'Date',
+			)
+		);
 
 		$this->assertSame(
 			array( 'cb', MHBA_Auction_Items::NUMBER, 'title', MHBA_Auction_Items::DONOR, MHBA_Auction_Items::QUANTITY, MHBA_Auction_Items::ESTIMATED_VALUE, MHBA_Auction_Items::STATUS, MHBA_Auction_Events::TAXONOMY ),
@@ -94,8 +108,8 @@ class Test_MHBA_Auction_Items_List extends WP_UnitTestCase {
 		$this->create_item( 'Smoker', $next_year );
 
 		$_GET = array(
-			'post_type'                     => MHBA_Auction_Items::POST_TYPE,
-			MHBA_Auction_Events::TAXONOMY   => $this_year->slug,
+			'post_type'                   => MHBA_Auction_Items::POST_TYPE,
+			MHBA_Auction_Events::TAXONOMY => $this_year->slug,
 		);
 		wp_edit_posts_query( $_GET );
 
@@ -104,7 +118,7 @@ class Test_MHBA_Auction_Items_List extends WP_UnitTestCase {
 
 	public function test_the_list_has_an_event_dropdown_with_the_chosen_event_selected() {
 		$this->create_event( '2027 Banquet' );
-		$chosen = $this->create_event( '2028 Banquet' );
+		$chosen                                = $this->create_event( '2028 Banquet' );
 		$_GET[ MHBA_Auction_Events::TAXONOMY ] = $chosen->slug;
 
 		ob_start();

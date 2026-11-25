@@ -213,13 +213,13 @@ class Test_MHBA_Auction_Items_REST extends WP_Test_REST_TestCase {
 	 */
 	public function invalid_details(): array {
 		return array(
-			'zero quantity'             => array( array( MHBA_Auction_Items::QUANTITY => 0 ) ),
-			'negative quantity'         => array( array( MHBA_Auction_Items::QUANTITY => -2 ) ),
-			'fractional quantity'       => array( array( MHBA_Auction_Items::QUANTITY => 1.5 ) ),
-			'negative estimated value'  => array( array( MHBA_Auction_Items::ESTIMATED_VALUE => -0.01 ) ),
+			'zero quantity'               => array( array( MHBA_Auction_Items::QUANTITY => 0 ) ),
+			'negative quantity'           => array( array( MHBA_Auction_Items::QUANTITY => -2 ) ),
+			'fractional quantity'         => array( array( MHBA_Auction_Items::QUANTITY => 1.5 ) ),
+			'negative estimated value'    => array( array( MHBA_Auction_Items::ESTIMATED_VALUE => -0.01 ) ),
 			'status not pledged/received' => array( array( MHBA_Auction_Items::STATUS => 'sold' ) ),
-			'no such donor'             => array( array( MHBA_Auction_Items::DONOR => 999999 ) ),
-			'donor is not a donor'      => array( array( MHBA_Auction_Items::DONOR => 'not-a-donor-post' ) ),
+			'no such donor'               => array( array( MHBA_Auction_Items::DONOR => 999999 ) ),
+			'donor is not a donor'        => array( array( MHBA_Auction_Items::DONOR => 'not-a-donor-post' ) ),
 		);
 	}
 
@@ -235,7 +235,17 @@ class Test_MHBA_Auction_Items_REST extends WP_Test_REST_TestCase {
 		$response = $this->create_item( 'Jar of honey', $meta );
 
 		$this->assertSame( 400, $response->get_status() );
-		$this->assertSame( 0, count( get_posts( array( 'post_type' => MHBA_Auction_Items::POST_TYPE, 'post_status' => 'any' ) ) ) );
+		$this->assertSame(
+			0,
+			count(
+				get_posts(
+					array(
+						'post_type'   => MHBA_Auction_Items::POST_TYPE,
+						'post_status' => 'any',
+					)
+				)
+			)
+		);
 	}
 
 	public function test_an_item_needs_a_donor() {

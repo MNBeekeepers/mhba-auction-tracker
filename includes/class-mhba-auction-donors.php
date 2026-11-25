@@ -156,7 +156,7 @@ class MHBA_Auction_Donors {
 		register_post_type(
 			self::POST_TYPE,
 			array(
-				'labels'       => array(
+				'labels'                => array(
 					'name'               => __( 'Donors', 'mhba-auction-tracker' ),
 					'singular_name'      => __( 'Donor', 'mhba-auction-tracker' ),
 					'add_new'            => __( 'Add Donor', 'mhba-auction-tracker' ),
@@ -168,14 +168,14 @@ class MHBA_Auction_Donors {
 					'not_found_in_trash' => __( 'No Donors found in Trash.', 'mhba-auction-tracker' ),
 					'all_items'          => __( 'Donors', 'mhba-auction-tracker' ),
 				),
-				'public'       => false,
-				'show_ui'      => true,
-				'show_in_menu' => false,
+				'public'                => false,
+				'show_ui'               => true,
+				'show_in_menu'          => false,
 				'show_in_rest'          => true,
 				'rest_controller_class' => 'MHBA_Auction_REST_Catalogue_Controller',
-				'supports'     => array( 'title', 'custom-fields' ),
+				'supports'              => array( 'title', 'custom-fields' ),
 				// Every Donor capability is the one manage capability.
-				'capabilities' => array(
+				'capabilities'          => array(
 					'edit_posts'             => $manage,
 					'edit_others_posts'      => $manage,
 					'edit_private_posts'     => $manage,
@@ -189,7 +189,7 @@ class MHBA_Auction_Donors {
 					'create_posts'           => $manage,
 					'read'                   => $manage,
 				),
-				'map_meta_cap' => true,
+				'map_meta_cap'          => true,
 			)
 		);
 
