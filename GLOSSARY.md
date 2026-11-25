@@ -12,6 +12,10 @@ _Avoid_: Admin, auction lead (a committee job title, not a role)
 A helper on event night who records Sales, issues Paddles to Walk-ins, takes Payments and sends receipts. Can't see or change the catalogue.
 _Avoid_: Staff, helper, clerk
 
+**Auction pages**:
+The logged-in pages on the website, under `/auction/`, where all auction work happens. Only users with an auction role can use them; wp-admin is for site administrators.
+_Avoid_: Front end, dashboard, admin, app
+
 ## Catalogue
 
 **Event**:
@@ -19,7 +23,7 @@ One year's banquet auction. Every Item, Package, Paddle and Sale belongs to exac
 _Avoid_: Auction year, campaign
 
 **Current Event**:
-The Event that new Items and Packages go into unless another is chosen. Set by a manager under Auction → Settings; the first Event created becomes current automatically. Deleting the Current Event leaves no Current Event until a manager chooses one (or the next Event created becomes current); another Event is never picked automatically.
+The Event that new Items and Packages go into unless another is chosen. Set by an Auction manager; the first Event created becomes current automatically. Deleting the Current Event leaves no Current Event until a manager chooses one (or the next Event created becomes current); another Event is never picked automatically.
 _Avoid_: Active year, default event
 
 **Donor**:
