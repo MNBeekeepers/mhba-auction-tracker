@@ -118,4 +118,73 @@ class Test_MHBA_Auction_Packages extends WP_Test_REST_TestCase {
 		$this->assertSame( 2, $this->package_number( $this->create_item( 'Smoker', $in( $first ) ) ) );
 		$this->assertSame( 1, $this->package_number( $this->create_item( 'Hive tool', $in( $second ) ) ) );
 	}
+
+	/**
+	 * Refused before anything is saved, so the title change is lost too.
+	 */
+	public function test_a_package_number_cannot_be_set_by_hand() {
+		$this->create_event( '2027 Banquet' );
+		$package_id = $this->package_of( $this->create_item( 'Jar of honey' ) )['id'];
+
+		$response = $this->dispatch(
+			'POST',
+			self::PACKAGES . '/' . $package_id,
+			array(
+				'title' => 'Honey hamper',
+				'meta'  => array( MHBA_Auction_Packages::NUMBER => 99 ),
+			)
+		);
+
+		$this->assertSame( 400, $response->get_status() );
+		$package = $this->read( self::PACKAGES, $package_id );
+		$this->assertSame( 1, $package['meta'][ MHBA_Auction_Packages::NUMBER ] );
+		$this->assertSame( 'Jar of honey', $package['title']['raw'] );
+	}
+
+	public function test_an_items_package_cannot_be_set_by_hand() {
+		$this->create_event( '2027 Banquet' );
+		$first  = $this->create_item( 'Jar of honey' );
+		$second = $this->create_item( 'Smoker' );
+		$own    = $this->package_of( $second )['id'];
+
+		$response = $this->dispatch(
+			'POST',
+			self::ITEMS . '/' . $second,
+			array( 'meta' => array( MHBA_Auction_Items::PACKAGE => $this->package_of( $first )['id'] ) )
+		);
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( $own, $this->package_of( $second )['id'] );
+	}
+
+	/**
+	 * Until Packages can hold several Items, a Package only comes from its
+	 * Item: an empty one would be a Package with nothing to sell.
+	 */
+	public function test_a_package_cannot_be_created_on_its_own() {
+		$this->create_event( '2027 Banquet' );
+
+		$response = $this->dispatch(
+			'POST',
+			self::PACKAGES,
+			array(
+				'title'  => 'Empty hamper',
+				'status' => 'publish',
+			)
+		);
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertFalse( current_user_can( get_post_type_object( MHBA_Auction_Packages::POST_TYPE )->cap->create_posts ) );
+	}
+
+	public function test_a_packages_event_cannot_be_set_apart_from_its_items() {
+		$first      = $this->create_event( '2027 Banquet' );
+		$second     = $this->create_event( '2028 Banquet' );
+		$package_id = $this->package_of( $this->create_item() )['id'];
+
+		$response = $this->dispatch( 'POST', self::PACKAGES . '/' . $package_id, array( MHBA_Auction_Events::TAXONOMY => array( $second ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( array( $first ), $this->read( self::PACKAGES, $package_id )[ MHBA_Auction_Events::TAXONOMY ] );
+	}
 }

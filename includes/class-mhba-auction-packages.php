@@ -27,6 +27,27 @@ class MHBA_Auction_Packages {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( __CLASS__, 'start_numbering' ) );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_title_as_plain_text' ), 10, 3 );
+		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
+	}
+
+	/**
+	 * Refuse a REST request that sets what only the system sets, before
+	 * anything is saved (core saves the post before its meta): the Package
+	 * number, and the Event, which follows the Package's Items.
+	 *
+	 * @param stdClass|WP_Error $prepared_post The post about to be saved.
+	 * @param WP_REST_Request   $request       The request.
+	 * @return stdClass|WP_Error
+	 */
+	public static function reject_invalid_request( $prepared_post, $request ) {
+		$meta = is_array( $request['meta'] ) ? $request['meta'] : array();
+		if ( array_key_exists( self::NUMBER, $meta ) ) {
+			return new WP_Error( 'rest_invalid_param', __( 'Package numbers are assigned automatically and cannot be set.', 'mhba-auction-tracker' ), array( 'status' => 400 ) );
+		}
+		if ( null !== $request[ MHBA_Auction_Events::TAXONOMY ] ) {
+			return new WP_Error( 'rest_invalid_param', __( "A Package is in its Items' Event; move the Item to change it.", 'mhba-auction-tracker' ), array( 'status' => 400 ) );
+		}
+		return $prepared_post;
 	}
 
 	/**
@@ -133,6 +154,8 @@ class MHBA_Auction_Packages {
 					'delete_others_posts'    => $manage,
 					'delete_private_posts'   => $manage,
 					'delete_published_posts' => $manage,
+					// A Package comes from its Item (hold()), never on its own.
+					'create_posts'           => 'do_not_allow',
 					'read'                   => $manage,
 				),
 				'map_meta_cap'          => true,

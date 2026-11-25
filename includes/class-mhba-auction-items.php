@@ -187,6 +187,8 @@ class MHBA_Auction_Items {
 		$message = null;
 		if ( array_key_exists( self::NUMBER, $meta ) ) {
 			$message = __( 'Item numbers are assigned automatically and cannot be set.', 'mhba-auction-tracker' );
+		} elseif ( array_key_exists( self::PACKAGE, $meta ) ) {
+			$message = __( "An Item's Package is assigned automatically and cannot be set.", 'mhba-auction-tracker' );
 		} elseif ( is_array( $request[ MHBA_Auction_Events::TAXONOMY ] ) && count( $request[ MHBA_Auction_Events::TAXONOMY ] ) > 1 ) {
 			$message = __( 'An Item belongs to one Event.', 'mhba-auction-tracker' );
 		} else {
