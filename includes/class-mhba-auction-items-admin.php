@@ -88,6 +88,17 @@ class MHBA_Auction_Items_Admin {
 			: '<em>' . esc_html__( 'Assigned when the Item is saved in an Event.', 'mhba-auction-tracker' ) . '</em>';
 		echo '</td></tr>';
 
+		// Read-only: a new Item gets a Package of one when it's saved.
+		self::row_start( '', __( 'Package', 'mhba-auction-tracker' ) );
+		$package_id = MHBA_Auction_Packages::package_id( $post->ID );
+		if ( $package_id ) {
+			$label = MHBA_Auction_Packages::label( $package_id );
+			echo '<a href="' . esc_url( (string) get_edit_post_link( $package_id ) ) . '">' . esc_html( $label ? $label : get_post_field( 'post_title', $package_id, 'raw' ) ) . '</a>';
+		} else {
+			echo '<em>' . esc_html__( 'A Package of one is made when the Item is saved.', 'mhba-auction-tracker' ) . '</em>';
+		}
+		echo '</td></tr>';
+
 		self::row_start( self::EVENT_FIELD, __( 'Event', 'mhba-auction-tracker' ) );
 		$event_id = MHBA_Auction_Items::event_id( $post->ID );
 		$events   = get_terms(
@@ -301,29 +312,13 @@ class MHBA_Auction_Items_Admin {
 	}
 
 	/**
-	 * An Event dropdown above the Item list. It sets the Event taxonomy's
-	 * own query var (an Event slug), which WordPress filters by in wp-admin.
+	 * An Event dropdown above the Item list.
 	 *
 	 * @param string $post_type The list's post type.
 	 */
 	public static function event_filter( $post_type ): void {
-		if ( MHBA_Auction_Items::POST_TYPE !== $post_type ) {
-			return;
+		if ( MHBA_Auction_Items::POST_TYPE === $post_type ) {
+			MHBA_Auction_Admin::event_dropdown();
 		}
-		// Only marks the current filter as selected; a list filter needs no nonce.
-		$selected = isset( $_GET[ MHBA_Auction_Events::TAXONOMY ] ) ? sanitize_title( wp_unslash( $_GET[ MHBA_Auction_Events::TAXONOMY ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		echo '<label class="screen-reader-text" for="' . esc_attr( MHBA_Auction_Events::TAXONOMY ) . '">' . esc_html__( 'Filter by Event', 'mhba-auction-tracker' ) . '</label>';
-		wp_dropdown_categories(
-			array(
-				'taxonomy'        => MHBA_Auction_Events::TAXONOMY,
-				'name'            => MHBA_Auction_Events::TAXONOMY,
-				'value_field'     => 'slug',
-				'selected'        => $selected,
-				'show_option_all' => __( 'All Events', 'mhba-auction-tracker' ),
-				'hide_empty'      => false,
-				'hide_if_empty'   => true,
-				'orderby'         => 'name',
-			)
-		);
 	}
 }

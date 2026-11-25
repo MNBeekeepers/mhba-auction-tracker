@@ -52,6 +52,11 @@ class MHBA_Auction_Admin {
 		return 'edit.php?post_type=' . MHBA_Auction_Items::POST_TYPE;
 	}
 
+	/** The Package list, relative to wp-admin; added to the menu like Donors. */
+	public static function packages_url(): string {
+		return 'edit.php?post_type=' . MHBA_Auction_Packages::POST_TYPE;
+	}
+
 	public static function register_menu(): void {
 		add_menu_page(
 			__( 'Auction', 'mhba-auction-tracker' ),
@@ -75,6 +80,13 @@ class MHBA_Auction_Admin {
 			__( 'Items', 'mhba-auction-tracker' ),
 			MHBA_Auction_Capabilities::MANAGE,
 			self::items_url()
+		);
+		add_submenu_page(
+			self::MENU,
+			__( 'Packages', 'mhba-auction-tracker' ),
+			__( 'Packages', 'mhba-auction-tracker' ),
+			MHBA_Auction_Capabilities::MANAGE,
+			self::packages_url()
 		);
 		add_submenu_page(
 			self::MENU,
@@ -115,13 +127,14 @@ class MHBA_Auction_Admin {
 	 */
 	private static function post_type_urls(): array {
 		return array(
-			MHBA_Auction_Items::POST_TYPE  => self::items_url(),
-			MHBA_Auction_Donors::POST_TYPE => self::donors_url(),
+			MHBA_Auction_Items::POST_TYPE    => self::items_url(),
+			MHBA_Auction_Packages::POST_TYPE => self::packages_url(),
+			MHBA_Auction_Donors::POST_TYPE   => self::donors_url(),
 		);
 	}
 
 	/**
-	 * Keep Auction → Items or Donors highlighted while adding or editing one.
+	 * Keep Auction → Items, Packages or Donors highlighted while adding or editing one.
 	 *
 	 * @param string|null $submenu_file Core can pass null, so it isn't type-hinted.
 	 * @return string|null
@@ -165,5 +178,27 @@ class MHBA_Auction_Admin {
 			return '<strong>' . esc_html__( 'Current Event', 'mhba-auction-tracker' ) . '</strong>';
 		}
 		return '';
+	}
+
+	/**
+	 * An Event dropdown above a catalogue list. It sets the Event taxonomy's
+	 * own query var (an Event slug), which WordPress filters by in wp-admin.
+	 */
+	public static function event_dropdown(): void {
+		// Only marks the current filter as selected; a list filter needs no nonce.
+		$selected = isset( $_GET[ MHBA_Auction_Events::TAXONOMY ] ) ? sanitize_title( wp_unslash( $_GET[ MHBA_Auction_Events::TAXONOMY ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		echo '<label class="screen-reader-text" for="' . esc_attr( MHBA_Auction_Events::TAXONOMY ) . '">' . esc_html__( 'Filter by Event', 'mhba-auction-tracker' ) . '</label>';
+		wp_dropdown_categories(
+			array(
+				'taxonomy'        => MHBA_Auction_Events::TAXONOMY,
+				'name'            => MHBA_Auction_Events::TAXONOMY,
+				'value_field'     => 'slug',
+				'selected'        => $selected,
+				'show_option_all' => __( 'All Events', 'mhba-auction-tracker' ),
+				'hide_empty'      => false,
+				'hide_if_empty'   => true,
+				'orderby'         => 'name',
+			)
+		);
 	}
 }
