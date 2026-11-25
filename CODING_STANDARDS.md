@@ -37,5 +37,5 @@ The production database is latin1. Every record that stores free text has a test
 
 - **Seams:** REST routes (`WP_Test_REST_TestCase`, dispatching requests), the edit screen (`edit_post()` with a faked `$_POST`), and list hooks (`manage_*` filters, `restrict_manage_posts`, `wp_edit_posts_query`). Tests assert what a manager sees or what the API returns, not private methods.
 - **Re-register in `set_up`.** The WordPress test library unregisters meta keys after each test, so tests call the domain class's `register()`.
-- **A fix lands with a test that goes red without it.** Check it by reverting the fix once.
+- **A fix lands with a test that goes red without it.** Check it with `npm run test:mutate -- <file> '<sed expression>' --filter <test>`, which runs the tests green, applies the break, checks they go red, and always restores the file.
 - **Fixtures are obviously fake** (example.com, "Example Apiary").
