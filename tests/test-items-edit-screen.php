@@ -155,6 +155,18 @@ class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Example Apiary', $html );
 	}
 
+	public function test_the_details_box_links_to_the_items_package_but_has_no_field_to_change_it() {
+		$this->submit_edit_form( $this->valid_fields() );
+		$package_id = MHBA_Auction_Packages::package_id( $this->item_id );
+
+		ob_start();
+		MHBA_Auction_Items_Admin::render_meta_box( get_post( $this->item_id ) );
+		$html = ob_get_clean();
+
+		$this->assertMatchesRegularExpression( '/<a href="[^"]*post=' . $package_id . '[^"]*">P1<\/a>/', $html );
+		$this->assertStringNotContainsString( 'name="' . MHBA_Auction_Items::PACKAGE . '"', $html );
+	}
+
 	public function test_an_item_can_have_a_photo() {
 		$photo = self::factory()->attachment->create_object( 'mittens.jpg', $this->item_id, array( 'post_mime_type' => 'image/jpeg' ) );
 

@@ -27,6 +27,9 @@ class MHBA_Auction_Items {
 	/** Event term meta: the last Item number handed out in that Event. */
 	const LAST_NUMBER = 'mhba_auction_last_item_number';
 
+	/** The Item's Package (post ID): system-assigned, see MHBA_Auction_Packages. */
+	const PACKAGE = 'mhba_auction_package';
+
 	const PLEDGED  = 'pledged';
 	const RECEIVED = 'received';
 
@@ -34,7 +37,7 @@ class MHBA_Auction_Items {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'after_setup_theme', array( __CLASS__, 'support_photos' ), 100 );
 		add_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( __CLASS__, 'start_numbering' ) );
-		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 2 );
+		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 4 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_description_as_plain_text' ), 10, 3 );
 	}
@@ -59,16 +62,19 @@ class MHBA_Auction_Items {
 	 * from REST and from the edit screen (wp_after_insert_post fires after
 	 * REST has set terms and meta, unlike save_post).
 	 *
-	 * @param int     $post_id The post.
-	 * @param WP_Post $post    The post.
+	 * @param int          $post_id     The post.
+	 * @param WP_Post      $post        The post.
+	 * @param bool         $update      Whether an existing post was updated.
+	 * @param WP_Post|null $post_before The post before this save, null for a new one.
 	 */
-	public static function after_save( $post_id, $post ): void {
+	public static function after_save( $post_id, $post, $update = false, $post_before = null ): void {
 		if ( self::POST_TYPE !== $post->post_type || 'auto-draft' === $post->post_status ) {
 			return;
 		}
 		self::keep_one_event( (int) $post_id );
 		self::put_in_current_event_if_none( (int) $post_id );
 		self::number_in_its_event( (int) $post_id );
+		MHBA_Auction_Packages::hold( (int) $post_id, $post_before instanceof WP_Post ? $post_before->post_title : null );
 	}
 
 	/**
@@ -122,17 +128,7 @@ class MHBA_Auction_Items {
 	 * Event's next number; one with no Event has no number (0).
 	 */
 	private static function number_in_its_event( int $item_id ): void {
-		$event_id = self::event_id( $item_id );
-		if ( ! $event_id ) {
-			delete_post_meta( $item_id, self::NUMBER );
-			delete_post_meta( $item_id, self::NUMBER_EVENT );
-			return;
-		}
-		if ( (int) get_post_meta( $item_id, self::NUMBER_EVENT, true ) === $event_id ) {
-			return;
-		}
-		update_post_meta( $item_id, self::NUMBER, self::claim_next_number( $event_id ) );
-		update_post_meta( $item_id, self::NUMBER_EVENT, $event_id );
+		MHBA_Auction_Event_Numbering::number( $item_id, self::event_id( $item_id ), self::LAST_NUMBER, self::NUMBER, self::NUMBER_EVENT );
 	}
 
 	/**
@@ -140,53 +136,7 @@ class MHBA_Auction_Items {
 	 * any Item can be saved in the Event.
 	 */
 	public static function start_numbering( int $event_id ): void {
-		add_term_meta( $event_id, self::LAST_NUMBER, 0, true );
-	}
-
-	/**
-	 * Claim the next Item number in an Event.
-	 *
-	 * Two Items saved close together never get the same number: the Event's
-	 * counter is read and raised in one UPDATE, which the database runs one
-	 * at a time per row, and the claimed value comes back through
-	 * LAST_INSERT_ID() on this connection, so nothing is read from the
-	 * object cache or from an earlier query. Numbers only go up, so a
-	 * deleted Item's number is never handed out again.
-	 *
-	 * The counter row is made when the Event is created (start_numbering),
-	 * so there's no race to create it. An Event made before Items existed
-	 * gets it on its first Item.
-	 */
-	private static function claim_next_number( int $event_id ): int {
-		global $wpdb;
-
-		if ( 1 !== self::raise_counter( $event_id ) ) {
-			// No counter yet: make it, then raise it. Never read
-			// LAST_INSERT_ID() after an UPDATE that changed nothing: it
-			// would be a stale value from an earlier statement.
-			self::start_numbering( $event_id );
-			self::raise_counter( $event_id );
-		}
-		$number = (int) $wpdb->get_var( 'SELECT LAST_INSERT_ID()' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- reads this connection's claimed value; caching it would be wrong.
-		wp_cache_delete( $event_id, 'term_meta' );
-		return $number;
-	}
-
-	/**
-	 * Raise the Event's counter by one, keeping the new value for
-	 * LAST_INSERT_ID(). Returns the number of counter rows changed.
-	 */
-	private static function raise_counter( int $event_id ): int {
-		global $wpdb;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the atomic claim must hit the database; the term meta cache is cleared by the caller.
-		return (int) $wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$wpdb->termmeta} SET meta_value = LAST_INSERT_ID( meta_value + 1 ) WHERE term_id = %d AND meta_key = %s",
-				$event_id,
-				self::LAST_NUMBER
-			)
-		);
+		MHBA_Auction_Event_Numbering::start( $event_id, self::LAST_NUMBER );
 	}
 
 	/**
@@ -239,6 +189,8 @@ class MHBA_Auction_Items {
 		$message = null;
 		if ( array_key_exists( self::NUMBER, $meta ) ) {
 			$message = __( 'Item numbers are assigned automatically and cannot be set.', 'mhba-auction-tracker' );
+		} elseif ( array_key_exists( self::PACKAGE, $meta ) ) {
+			$message = __( "An Item's Package is assigned automatically and cannot be set.", 'mhba-auction-tracker' );
 		} elseif ( is_array( $request[ MHBA_Auction_Events::TAXONOMY ] ) && count( $request[ MHBA_Auction_Events::TAXONOMY ] ) > 1 ) {
 			$message = __( 'An Item belongs to one Event.', 'mhba-auction-tracker' );
 		} else {
@@ -392,6 +344,19 @@ class MHBA_Auction_Items {
 				'single'        => true,
 				'default'       => 0,
 				// Only this class writes it (update_post_meta skips this check).
+				'auth_callback' => '__return_false',
+				'show_in_rest'  => true,
+			)
+		);
+
+		register_post_meta(
+			self::POST_TYPE,
+			self::PACKAGE,
+			array(
+				'type'          => 'integer',
+				'single'        => true,
+				'default'       => 0,
+				// Only MHBA_Auction_Packages writes it.
 				'auth_callback' => '__return_false',
 				'show_in_rest'  => true,
 			)

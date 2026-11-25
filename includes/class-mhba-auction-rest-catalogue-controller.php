@@ -1,6 +1,6 @@
 <?php
 /**
- * REST controller for the catalogue post types (Donors and Items).
+ * REST controller for the catalogue post types (Donors, Items and Packages).
  *
  * Core lets anyone, logged out included, read published posts of any post
  * type shown in REST. Donor details are contact PII and the catalogue is
