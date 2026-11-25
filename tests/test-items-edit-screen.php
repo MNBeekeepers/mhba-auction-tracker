@@ -155,16 +155,88 @@ class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Example Apiary', $html );
 	}
 
-	public function test_the_details_box_links_to_the_items_package_but_has_no_field_to_change_it() {
-		$this->submit_edit_form( $this->valid_fields() );
-		$package_id = MHBA_Auction_Packages::package_id( $this->item_id );
+	/**
+	 * Another Item, saved in an Event, and its Package of one.
+	 */
+	private function package_in( int $event_id, string $description = 'Smoker' ): int {
+		$item = self::factory()->post->create(
+			array(
+				'post_type'   => MHBA_Auction_Items::POST_TYPE,
+				'post_title'  => $description,
+				'post_status' => 'publish',
+				'tax_input'   => array( MHBA_Auction_Events::TAXONOMY => array( $event_id ) ),
+				'meta_input'  => array( MHBA_Auction_Items::DONOR => $this->donor_id ),
+			)
+		);
+		return MHBA_Auction_Packages::package_id( $item );
+	}
 
+	private function details_box(): string {
 		ob_start();
 		MHBA_Auction_Items_Admin::render_meta_box( get_post( $this->item_id ) );
-		$html = ob_get_clean();
+		return (string) ob_get_clean();
+	}
 
-		$this->assertMatchesRegularExpression( '/<a href="[^"]*post=' . $package_id . '[^"]*">P1<\/a>/', $html );
-		$this->assertStringNotContainsString( 'name="' . MHBA_Auction_Items::PACKAGE . '"', $html );
+	public function test_the_details_box_offers_the_packages_in_the_items_event_to_move_it_into() {
+		$basket = $this->package_in( $this->current_event, 'Brød & Honning basket' );
+		$this->submit_edit_form( $this->valid_fields() );
+		$own   = MHBA_Auction_Packages::package_id( $this->item_id );
+		$other = $this->package_in(
+			self::factory()->term->create(
+				array(
+					'taxonomy' => MHBA_Auction_Events::TAXONOMY,
+					'name'     => '2028 Banquet',
+				)
+			),
+			'Hive tool'
+		);
+
+		$html = $this->details_box();
+
+		$this->assertStringContainsString( 'name="' . MHBA_Auction_Items::PACKAGE . '"', $html );
+		$this->assertMatchesRegularExpression( '/<option value="' . $own . '" selected=\'selected\'>P2 · Jar of honey<\/option>/', $html );
+		$this->assertStringContainsString( '<option value="' . $basket . '">P1 · Brød &amp; Honning basket</option>', $html );
+		$this->assertStringContainsString( '<option value="0">', $html, 'No way to leave for a Package of its own.' );
+		$this->assertStringNotContainsString( 'value="' . $other . '"', $html, 'A Package in another Event is offered.' );
+		$this->assertMatchesRegularExpression( '/<a href="[^"]*post=' . $own . '[^"]*">/', $html );
+	}
+
+	public function test_manager_moves_the_item_into_another_package_in_its_event() {
+		$basket = $this->package_in( $this->current_event );
+		$this->submit_edit_form( $this->valid_fields() );
+		$left = MHBA_Auction_Packages::package_id( $this->item_id );
+
+		$this->submit_edit_form( array_merge( $this->valid_fields(), array( MHBA_Auction_Items::PACKAGE => (string) $basket ) ) );
+
+		$this->assertSame( $basket, MHBA_Auction_Packages::package_id( $this->item_id ) );
+		$this->assertNull( get_post( $left ) );
+	}
+
+	public function test_a_package_in_another_event_is_not_saved_and_the_rest_is() {
+		$other = $this->package_in(
+			self::factory()->term->create(
+				array(
+					'taxonomy' => MHBA_Auction_Events::TAXONOMY,
+					'name'     => '2028 Banquet',
+				)
+			)
+		);
+		$this->submit_edit_form( $this->valid_fields() );
+		$own = MHBA_Auction_Packages::package_id( $this->item_id );
+
+		$this->submit_edit_form(
+			array_merge(
+				$this->valid_fields(),
+				array(
+					MHBA_Auction_Items::PACKAGE  => (string) $other,
+					MHBA_Auction_Items::LOCATION => 'At the hall',
+				)
+			)
+		);
+
+		$this->assertSame( $own, MHBA_Auction_Packages::package_id( $this->item_id ) );
+		$this->assertSame( 'At the hall', $this->meta( MHBA_Auction_Items::LOCATION ) );
+		$this->assertStringContainsString( MHBA_Auction_Items_Admin::INVALID_ARG . '=' . MHBA_Auction_Items::PACKAGE, apply_filters( 'redirect_post_location', 'post.php' ) );
 	}
 
 	public function test_an_item_can_have_a_photo() {

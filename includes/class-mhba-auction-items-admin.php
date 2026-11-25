@@ -88,12 +88,10 @@ class MHBA_Auction_Items_Admin {
 			: '<em>' . esc_html__( 'Assigned when the Item is saved in an Event.', 'mhba-auction-tracker' ) . '</em>';
 		echo '</td></tr>';
 
-		// Read-only: a new Item gets a Package of one when it's saved.
-		self::row_start( '', __( 'Package', 'mhba-auction-tracker' ) );
 		$package_id = MHBA_Auction_Packages::package_id( $post->ID );
+		self::row_start( $package_id ? MHBA_Auction_Items::PACKAGE : '', __( 'Package', 'mhba-auction-tracker' ) );
 		if ( $package_id ) {
-			$label = MHBA_Auction_Packages::label( $package_id );
-			echo '<a href="' . esc_url( (string) get_edit_post_link( $package_id ) ) . '">' . esc_html( $label ? $label : get_post_field( 'post_title', $package_id, 'raw' ) ) . '</a>';
+			self::package_dropdown( $post->ID, $package_id );
 		} else {
 			echo '<em>' . esc_html__( 'A Package of one is made when the Item is saved.', 'mhba-auction-tracker' ) . '</em>';
 		}
@@ -158,6 +156,44 @@ class MHBA_Auction_Items_Admin {
 		echo '</tbody></table>';
 	}
 
+	/**
+	 * Choose the Item's Package: its own, another in its Event, or a new
+	 * Package of its own (0). Packages in other Events aren't offered.
+	 */
+	private static function package_dropdown( int $item_id, int $package_id ): void {
+		$event_id = MHBA_Auction_Items::event_id( $item_id );
+		$packages = ! $event_id ? array( $package_id ) : get_posts(
+			array(
+				'post_type'              => MHBA_Auction_Packages::POST_TYPE,
+				'post_status'            => MHBA_Auction_Packages::OPEN_STATUSES,
+				'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one Event's Packages.
+					array(
+						'taxonomy' => MHBA_Auction_Events::TAXONOMY,
+						'terms'    => $event_id,
+					),
+				),
+				'fields'                 => 'ids',
+				'orderby'                => 'ID',
+				'order'                  => 'ASC',
+				'posts_per_page'         => -1,
+				'no_found_rows'          => true,
+				'update_post_term_cache' => false,
+			)
+		);
+		// One query for the titles and one for the numbers, not one per Package.
+		_prime_post_caches( $packages, false, true );
+		$key = MHBA_Auction_Items::PACKAGE;
+		echo '<select id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '">';
+		foreach ( $packages as $id ) {
+			$label = MHBA_Auction_Packages::label( (int) $id );
+			$text  = ( $label ? $label . ' · ' : '' ) . get_post_field( 'post_title', (int) $id, 'raw' );
+			echo '<option value="' . esc_attr( (string) $id ) . '"' . selected( $package_id, (int) $id, false ) . '>' . esc_html( $text ) . '</option>';
+		}
+		echo '<option value="0">' . esc_html__( '— A new Package of its own —', 'mhba-auction-tracker' ) . '</option>';
+		echo '</select> <a href="' . esc_url( (string) get_edit_post_link( $package_id ) ) . '">' . esc_html__( 'Edit this Package', 'mhba-auction-tracker' ) . '</a>';
+		echo '<p class="description">' . esc_html__( 'Choose another Package in this Event to sell the Items together.', 'mhba-auction-tracker' ) . '</p>';
+	}
+
 	private static function row_start( string $field_id, string $label ): void {
 		echo '<tr><th scope="row">';
 		echo $field_id ? '<label for="' . esc_attr( $field_id ) . '">' . esc_html( $label ) . '</label>' : esc_html( $label );
@@ -195,14 +231,26 @@ class MHBA_Auction_Items_Admin {
 			}
 			update_post_meta( $post_id, $key, call_user_func( $field['sanitize'], $raw ) );
 		}
-		if ( self::$invalid ) {
-			add_filter( 'redirect_post_location', array( __CLASS__, 'flag_invalid_details' ) );
-		}
 
 		// Empty means the Current Event, which MHBA_Auction_Items sets once the save is done.
 		$event_id = isset( $_POST[ self::EVENT_FIELD ] ) ? absint( $_POST[ self::EVENT_FIELD ] ) : 0;
-		if ( MHBA_Auction_Events::is_event( $event_id ) ) {
+		$chosen   = MHBA_Auction_Events::is_event( $event_id );
+		if ( $chosen ) {
 			wp_set_object_terms( $post_id, $event_id, MHBA_Auction_Events::TAXONOMY );
+		}
+
+		$key = MHBA_Auction_Items::PACKAGE;
+		if ( isset( $_POST[ $key ] ) ) {
+			$package = trim( (string) wp_unslash( $_POST[ $key ] ) ); // Validated, then absint.
+			if ( null === MHBA_Auction_Packages::invalid_move( (int) $post_id, $package, MHBA_Auction_Items::event_after_save( (int) $post_id, $chosen ? array( $event_id ) : null ) ) ) {
+				update_post_meta( $post_id, $key, absint( $package ) );
+			} else {
+				self::$invalid[] = $key;
+			}
+		}
+
+		if ( self::$invalid ) {
+			add_filter( 'redirect_post_location', array( __CLASS__, 'flag_invalid_details' ) );
 		}
 	}
 
@@ -218,9 +266,10 @@ class MHBA_Auction_Items_Admin {
 			return;
 		}
 		// Only known field keys are used, and only their labels are printed.
-		$fields = MHBA_Auction_Items::fields();
-		$keys   = explode( ',', $flag );
-		$labels = array();
+		$fields                                = MHBA_Auction_Items::fields();
+		$fields[ MHBA_Auction_Items::PACKAGE ] = array( 'label' => __( 'Package', 'mhba-auction-tracker' ) );
+		$keys                                  = explode( ',', $flag );
+		$labels                                = array();
 		foreach ( $keys as $key ) {
 			if ( isset( $fields[ $key ] ) ) {
 				$labels[] = $fields[ $key ]['label'];
@@ -232,7 +281,7 @@ class MHBA_Auction_Items_Admin {
 		echo '<div class="notice notice-error"><p>' . esc_html(
 			sprintf(
 				/* translators: %s: comma-separated field names, e.g. "Quantity, Estimated value". */
-				__( "These details weren't valid, so they weren't saved: %s. Quantity must be a whole number of 1 or more and estimated value an amount of 0 or more. The other details were saved.", 'mhba-auction-tracker' ),
+				__( "These details weren't valid, so they weren't saved: %s. Quantity must be a whole number of 1 or more, estimated value an amount of 0 or more, and the Package one in the Item's Event. The other details were saved.", 'mhba-auction-tracker' ),
 				implode( ', ', $labels )
 			)
 		) . '</p></div>';

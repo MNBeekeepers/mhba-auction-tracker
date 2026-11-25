@@ -51,8 +51,12 @@ class Test_MHBA_Auction_Packages_List extends WP_UnitTestCase {
 	/**
 	 * Create an Item and return its Package's ID.
 	 */
-	private function create_package( string $description, WP_Term $event ): int {
-		$item = self::factory()->post->create(
+	private function create_package( string $description, WP_Term $event, int $quantity = 1, float $value = 1234.5 ): int {
+		return MHBA_Auction_Packages::package_id( $this->create_item( $description, $event, $quantity, $value ) );
+	}
+
+	private function create_item( string $description, WP_Term $event, int $quantity = 1, float $value = 1234.5 ): int {
+		return self::factory()->post->create(
 			array(
 				'post_type'   => MHBA_Auction_Items::POST_TYPE,
 				'post_title'  => $description,
@@ -60,11 +64,11 @@ class Test_MHBA_Auction_Packages_List extends WP_UnitTestCase {
 				'tax_input'   => array( MHBA_Auction_Events::TAXONOMY => array( $event->term_id ) ),
 				'meta_input'  => array(
 					MHBA_Auction_Items::DONOR           => $this->donor_id,
-					MHBA_Auction_Items::ESTIMATED_VALUE => 1234.5,
+					MHBA_Auction_Items::QUANTITY        => $quantity,
+					MHBA_Auction_Items::ESTIMATED_VALUE => $value,
 				),
 			)
 		);
-		return MHBA_Auction_Packages::package_id( $item );
 	}
 
 	private function cell( string $column, int $package_id ): string {
@@ -84,11 +88,50 @@ class Test_MHBA_Auction_Packages_List extends WP_UnitTestCase {
 		);
 
 		$this->assertSame(
-			array( 'cb', MHBA_Auction_Packages::NUMBER, 'title', 'mhba_auction_items', 'mhba_auction_total_value', MHBA_Auction_Events::TAXONOMY ),
+			array( 'cb', MHBA_Auction_Packages::NUMBER, 'title', 'mhba_auction_items', 'mhba_auction_total_value', 'mhba_auction_sold_in_parts', MHBA_Auction_Events::TAXONOMY ),
 			array_keys( $columns )
 		);
 		$this->assertSame( 'Items', $columns['mhba_auction_items'] );
 		$this->assertSame( 'Total estimated value', $columns['mhba_auction_total_value'] );
+		$this->assertSame( 'Sold in parts', $columns['mhba_auction_sold_in_parts'] );
+	}
+
+	public function test_only_a_package_of_one_item_with_quantity_above_one_is_sold_in_parts() {
+		$event = $this->create_event( '2027 Banquet' );
+
+		$this->assertSame( 'Yes', $this->cell( 'mhba_auction_sold_in_parts', $this->create_package( 'Pair of mittens', $event, 6 ) ) );
+		$this->assertSame( 'No', $this->cell( 'mhba_auction_sold_in_parts', $this->create_package( 'Smoker', $event, 1 ) ) );
+	}
+
+	public function test_the_packages_details_box_shows_its_total_and_whether_it_is_sold_in_parts() {
+		$package_id = $this->create_package( 'Pair of mittens', $this->create_event( '2027 Banquet' ), 6, 60 );
+
+		ob_start();
+		MHBA_Auction_Packages_Admin::render_meta_box( get_post( $package_id ) );
+		$html = (string) ob_get_clean();
+
+		$this->assertMatchesRegularExpression( '/Total estimated value<\/th><td>\$60\.00</', $html );
+		$this->assertMatchesRegularExpression( '/Sold in parts<\/th><td>Yes</', $html );
+	}
+
+	public function test_the_total_and_sold_in_parts_follow_items_moving_in_and_out() {
+		$event   = $this->create_event( '2027 Banquet' );
+		$mittens = $this->create_package( 'Pair of mittens', $event, 6, 60 );
+		$smoker  = $this->create_item( 'Smoker', $event, 1, 45.25 );
+		$sold    = fn (): string => $this->cell( 'mhba_auction_sold_in_parts', $mittens );
+		$total   = fn (): string => $this->cell( 'mhba_auction_total_value', $mittens );
+		$move    = static function ( int $item_id, int $package_id ): void {
+			update_post_meta( $item_id, MHBA_Auction_Items::PACKAGE, $package_id );
+			wp_update_post( array( 'ID' => $item_id ) );
+		};
+
+		$move( $smoker, $mittens );
+		$this->assertSame( 'No', $sold(), 'A Package of two Items sells whole.' );
+		$this->assertSame( '$105.25', $total() );
+
+		$move( $smoker, 0 );
+		$this->assertSame( 'Yes', $sold() );
+		$this->assertSame( '$60.00', $total() );
 	}
 
 	public function test_the_list_cells_show_the_packages_number_items_value_and_event() {
