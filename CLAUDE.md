@@ -13,7 +13,7 @@ Q (Quintin Holmberg) is MHBA's Vice President and runs the website. He is a data
 ## Local development
 - Local WordPress runs in Docker via **wp-env** (`.wp-env.json`, pinned to WP 7.0 / PHP 8.4). PHP and Composer are **not** installed in WSL — run PHP tooling inside the containers:
   - `npm run env:start` / `npm run env:stop` — site at http://localhost:8888 (admin/password), tests site at :8889
-  - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container
+  - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container. Add `--user=admin` when saving posts with terms: with no user, core drops `tax_input`, so the Item lands in the Current Event
   - `npm run test` — the PHPUnit suite (`tests/test-*.php`, WordPress's own test library) in the tests container. Starts wp-env if needed and prints only PHPUnit's output, so read it whole. Pass PHPUnit args after `--`, e.g. `npm run test -- --filter current_event`; a filter that matches nothing fails
   - `npm run test:mutate -- <file> '<sed expr>' --filter <test>` — prove a test can go red (see `bin/mutate.sh`)
   - `npm run lint` — WordPress Coding Standards (`phpcs.xml.dist`); `npm run lint:fix` fixes what it can. CI (`.github/workflows/ci.yml`) runs lint and tests on every PR
