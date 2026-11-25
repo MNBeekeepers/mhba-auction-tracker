@@ -8,7 +8,8 @@
 		"env:clean": "wp-env clean all",
 		"wp": "wp-env run cli wp",
 		"composer": "wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker composer",
-		"test": "wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker vendor/bin/phpunit",
+		"test": "bin/test.sh",
+		"test:mutate": "bin/mutate.sh",
 		"lint": "wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker vendor/bin/phpcs",
 		"lint:fix": "wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker vendor/bin/phpcbf",
 		"build:zip": "bin/build-zip.sh"
