@@ -141,20 +141,132 @@ class Test_MHBA_Auction_Packages extends WP_Test_REST_TestCase {
 		$this->assertSame( 'Jar of honey', $package['title']['raw'] );
 	}
 
-	public function test_an_items_package_cannot_be_set_by_hand() {
+	private function move( int $item_id, int $package_id ): WP_REST_Response {
+		return $this->dispatch(
+			'POST',
+			self::ITEMS . '/' . $item_id,
+			array( 'meta' => array( MHBA_Auction_Items::PACKAGE => $package_id ) )
+		);
+	}
+
+	public function test_an_item_moved_into_another_package_in_its_event_is_grouped_and_its_empty_package_removed() {
 		$this->create_event( '2027 Banquet' );
-		$first  = $this->create_item( 'Jar of honey' );
-		$second = $this->create_item( 'Smoker' );
-		$own    = $this->package_of( $second )['id'];
+		$basket = $this->package_of( $this->create_item( 'Jar of honey' ) )['id'];
+		$smoker = $this->create_item( 'Smoker' );
+		$left   = $this->package_of( $smoker )['id'];
+
+		$this->assertSame( 200, $this->move( $smoker, $basket )->get_status() );
+
+		$this->assertSame( $basket, $this->package_of( $smoker )['id'] );
+		$this->assertSame( 2, count( MHBA_Auction_Packages::items( $basket ) ) );
+		$this->assertNull( get_post( $left ), 'The emptied Package is still there.' );
+	}
+
+	/**
+	 * As when its last Item is trashed: the Package waits in the Trash with
+	 * the Item it still holds there.
+	 */
+	public function test_a_package_left_holding_only_a_trashed_item_goes_to_the_trash() {
+		$this->create_event( '2027 Banquet' );
+		$honey  = $this->create_item( 'Jar of honey' );
+		$basket = $this->package_of( $honey )['id'];
+		$smoker = $this->create_item( 'Smoker' );
+		$this->move( $smoker, $basket );
+		wp_trash_post( $honey );
+
+		$this->move( $smoker, 0 );
+
+		$this->assertSame( 'trash', get_post_status( $basket ) );
+	}
+
+	public function test_an_item_cannot_move_into_a_package_in_another_event() {
+		$this->create_event( '2027 Banquet' );
+		$other  = $this->create_event( '2028 Banquet' );
+		$there  = $this->package_of( $this->create_item( 'Hive tool', array( MHBA_Auction_Events::TAXONOMY => array( $other ) ) ) )['id'];
+		$smoker = $this->create_item( 'Smoker' );
+		$own    = $this->package_of( $smoker )['id'];
+
+		$response = $this->move( $smoker, $there );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( $own, $this->package_of( $smoker )['id'] );
+	}
+
+	/**
+	 * The Event it would join counts, not the one it's in: moving an Item to
+	 * the other Event and into a Package there in one request is fine.
+	 */
+	public function test_an_item_can_move_to_another_event_and_into_a_package_there_at_once() {
+		$this->create_event( '2027 Banquet' );
+		$other  = $this->create_event( '2028 Banquet' );
+		$there  = $this->package_of( $this->create_item( 'Hive tool', array( MHBA_Auction_Events::TAXONOMY => array( $other ) ) ) )['id'];
+		$smoker = $this->create_item( 'Smoker' );
 
 		$response = $this->dispatch(
 			'POST',
-			self::ITEMS . '/' . $second,
-			array( 'meta' => array( MHBA_Auction_Items::PACKAGE => $this->package_of( $first )['id'] ) )
+			self::ITEMS . '/' . $smoker,
+			array(
+				MHBA_Auction_Events::TAXONOMY => array( $other ),
+				'meta'                        => array( MHBA_Auction_Items::PACKAGE => $there ),
+			)
 		);
 
-		$this->assertSame( 400, $response->get_status() );
-		$this->assertSame( $own, $this->package_of( $second )['id'] );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $there, $this->package_of( $smoker )['id'] );
+		$this->assertSame( array( $other ), $this->package_of( $smoker )[ MHBA_Auction_Events::TAXONOMY ] );
+	}
+
+	public function test_an_item_can_leave_a_package_for_a_new_package_of_its_own() {
+		$event  = $this->create_event( '2027 Banquet' );
+		$honey  = $this->create_item( 'Jar of honey' );
+		$basket = $this->package_of( $honey )['id'];
+		$smoker = $this->create_item( 'Smoker' );
+		$this->move( $smoker, $basket );
+
+		$this->assertSame( 200, $this->move( $smoker, 0 )->get_status() );
+
+		$own = $this->package_of( $smoker );
+		$this->assertNotSame( $basket, $own['id'] );
+		$this->assertSame( 'Smoker', $own['title']['raw'] );
+		$this->assertSame( array( $event ), $own[ MHBA_Auction_Events::TAXONOMY ] );
+		$this->assertSame( 3, $own['meta'][ MHBA_Auction_Packages::NUMBER ], "The removed Package's number (2) was reused." );
+		$this->assertSame( array( $honey ), MHBA_Auction_Packages::items( $basket ) );
+	}
+
+	public function test_an_item_already_alone_asking_for_a_package_of_its_own_keeps_the_one_it_has() {
+		$this->create_event( '2027 Banquet' );
+		$smoker = $this->create_item( 'Smoker' );
+		$own    = $this->package_of( $smoker )['id'];
+
+		$this->assertSame( 200, $this->move( $smoker, 0 )->get_status() );
+
+		$this->assertSame( $own, $this->package_of( $smoker )['id'] );
+	}
+
+	public function test_a_grouped_item_moved_to_another_event_leaves_its_package_for_one_of_its_own_there() {
+		$first  = $this->create_event( '2027 Banquet' );
+		$second = $this->create_event( '2028 Banquet' );
+		$honey  = $this->create_item( 'Jar of honey' );
+		$basket = $this->package_of( $honey )['id'];
+		$smoker = $this->create_item( 'Smoker' );
+		$this->move( $smoker, $basket );
+
+		$this->dispatch( 'POST', self::ITEMS . '/' . $smoker, array( MHBA_Auction_Events::TAXONOMY => array( $second ) ) );
+
+		$own = $this->package_of( $smoker );
+		$this->assertNotSame( $basket, $own['id'] );
+		$this->assertSame( array( $second ), $own[ MHBA_Auction_Events::TAXONOMY ] );
+		$this->assertSame( array( $first ), $this->read( self::PACKAGES, $basket )[ MHBA_Auction_Events::TAXONOMY ] );
+		$this->assertSame( array( $honey ), MHBA_Auction_Packages::items( $basket ) );
+	}
+
+	public function test_an_item_cannot_move_into_something_that_is_not_a_package() {
+		$this->create_event( '2027 Banquet' );
+		$smoker = $this->create_item( 'Smoker' );
+		$own    = $this->package_of( $smoker )['id'];
+
+		$this->assertSame( 400, $this->move( $smoker, $this->donor_id )->get_status() );
+		$this->assertSame( $own, $this->package_of( $smoker )['id'] );
 	}
 
 	/**
