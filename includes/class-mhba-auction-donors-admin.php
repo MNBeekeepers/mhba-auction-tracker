@@ -144,8 +144,8 @@ class MHBA_Auction_Donors_Admin {
 
 	public static function invalid_email_notice(): void {
 		$screen = get_current_screen();
-		// Only a flag in the URL; nothing from it is printed.
-		if ( ! $screen || MHBA_Auction_Donors::POST_TYPE !== $screen->post_type || empty( $_GET[ self::INVALID_EMAIL_ARG ] ) ) {
+		// Only a flag in the URL, set by our own redirect; nothing from it is printed and nothing is changed, so no nonce.
+		if ( ! $screen || MHBA_Auction_Donors::POST_TYPE !== $screen->post_type || empty( $_GET[ self::INVALID_EMAIL_ARG ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
 		}
 		echo '<div class="notice notice-error"><p>' . esc_html__( "That email address isn't valid, so it wasn't saved. The other details were saved.", 'mhba-auction-tracker' ) . '</p></div>';
