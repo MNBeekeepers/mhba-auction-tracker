@@ -16,6 +16,8 @@
 	const ITEMS_ROUTE = '/wp/v2/mhba_auction_item';
 	const FIELDS = [ 'id', 'title', 'meta', 'mhba_auction_donor_name', 'mhba_auction_package_label' ];
 	const PER_PAGE = 100; // The most the REST API returns at once.
+	// Every Item that isn't in the Trash: REST lists only published ones unless asked.
+	const STATUSES = 'publish,draft,pending,private';
 
 	const STATUS_LABELS = {
 		pledged: __( 'Pledged', 'mhba-auction-tracker' ),
@@ -39,6 +41,7 @@
 				path: wp.url.addQueryArgs( ITEMS_ROUTE, {
 					mhba_auction_event: eventId,
 					context: 'edit',
+					status: STATUSES,
 					per_page: PER_PAGE,
 					page,
 					_fields: FIELDS.join( ',' ),
@@ -62,12 +65,12 @@
 		return {
 			id: item.id,
 			number: Number( meta.mhba_auction_item_number ) || 0,
-			title: item.title.raw,
-			donor: item.mhba_auction_donor_name,
+			title: ( item.title && item.title.raw ) || '',
+			donor: item.mhba_auction_donor_name || '',
 			value: Number( meta.mhba_auction_estimated_value ) || 0,
 			quantity: Number( meta.mhba_auction_quantity ) || 1,
-			status: meta.mhba_auction_status,
-			packageLabel: item.mhba_auction_package_label,
+			status: meta.mhba_auction_status || 'pledged',
+			packageLabel: item.mhba_auction_package_label || '',
 		};
 	}
 
@@ -132,11 +135,11 @@
 
 		const counts = useMemo( () => {
 			const all = rows || [];
-			return {
-				all: all.length,
-				pledged: all.filter( ( r ) => r.status === 'pledged' ).length,
-				received: all.filter( ( r ) => r.status === 'received' ).length,
-			};
+			const byStatus = { all: all.length };
+			Object.keys( STATUS_LABELS ).forEach( ( status ) => {
+				byStatus[ status ] = all.filter( ( r ) => r.status === status ).length;
+			} );
+			return byStatus;
 		}, [ rows ] );
 
 		if ( error ) {
@@ -148,11 +151,7 @@
 
 		const q = query.trim().toLowerCase();
 		const shown = rows.filter( ( r ) => ( filter === 'all' || r.status === filter ) && matches( r, q ) );
-		const chips = [
-			[ 'all', __( 'All', 'mhba-auction-tracker' ) ],
-			[ 'pledged', STATUS_LABELS.pledged ],
-			[ 'received', STATUS_LABELS.received ],
-		];
+		const chips = [ [ 'all', __( 'All', 'mhba-auction-tracker' ) ], ...Object.entries( STATUS_LABELS ) ];
 
 		let empty = null;
 		if ( ! rows.length ) {
