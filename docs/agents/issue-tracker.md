@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs for this repo live as GitHub issues on `MNBeekeepers/mhba-auction-tracker`. Use the `gh` CLI for all operations.
+Issues and specs for this repo live as GitHub issues on `quilaho/mhba-auction-tracker`. Use the `gh` CLI for all operations.
 
 ## Conventions
 
