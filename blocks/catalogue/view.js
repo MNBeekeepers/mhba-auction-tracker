@@ -201,7 +201,6 @@
 			'section',
 			{ className: 'mhba-auction-catalogue__events', 'aria-label': __( 'Events', 'mhba-auction-tracker' ) },
 			el( 'h2', { className: 'mhba-auction-catalogue__events-title' }, __( 'Events', 'mhba-auction-tracker' ) ),
-			error && el( 'p', { className: 'mhba-auction-catalogue__error', role: 'alert' }, error ),
 			! events
 				? el( 'p', { className: 'mhba-auction-catalogue__message' }, __( 'Loading the Events…', 'mhba-auction-tracker' ) )
 				: el(
@@ -222,6 +221,9 @@
 						)
 					)
 				),
+			// Just above the Add Event box, where the eye is after clicking; a
+			// long list would push an error at the top of the panel out of view.
+			error && el( 'p', { className: 'mhba-auction-catalogue__error', role: 'alert' }, error ),
 			el(
 				'form',
 				{ className: 'mhba-auction-catalogue__add-event', onSubmit: addEvent },

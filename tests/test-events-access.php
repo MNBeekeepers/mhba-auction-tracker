@@ -50,6 +50,15 @@ class Test_MHBA_Auction_Events_Access extends WP_Test_REST_TestCase {
 		$this->assertSame( '2027', MHBA_Auction_Events::current()->name );
 	}
 
+	public function test_adding_an_event_whose_name_is_taken_says_so_plainly() {
+		$this->create_event_as( MHBA_Auction_Roles::MANAGER, 'Example Banquet 2027' );
+
+		$response = $this->create_event_as( MHBA_Auction_Roles::MANAGER, 'Example Banquet 2027' );
+
+		$this->assertErrorResponse( 'term_exists', $response, 400 );
+		$this->assertSame( 'There is already an Event with that name.', $response->get_data()['message'] );
+	}
+
 	public function test_auction_volunteer_cannot_create_event_over_rest() {
 		$response = $this->create_event_as( MHBA_Auction_Roles::VOLUNTEER, '2027' );
 
