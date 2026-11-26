@@ -24,6 +24,7 @@ require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-roles.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-events.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-event-numbering.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-events-controller.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-current-event-controller.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-donors.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-catalogue-controller.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-donors-admin.php';
@@ -38,6 +39,7 @@ require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-catalogue-block.php
 MHBA_Auction_Capabilities::init();
 MHBA_Auction_Roles::init( MHBA_AUCTION_FILE );
 MHBA_Auction_Events::init();
+MHBA_Auction_REST_Current_Event_Controller::init();
 MHBA_Auction_Donors::init();
 MHBA_Auction_Donors_Admin::init();
 MHBA_Auction_Items::init();

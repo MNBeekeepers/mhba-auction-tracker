@@ -44,13 +44,113 @@
 	min-width: 0;
 }
 
+.mhba-auction-catalogue__screen {
+	display: grid;
+	gap: 12px;
+}
+
+/* Which Event the page is showing, and the button that opens the Events. */
+.mhba-auction-catalogue__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
 .mhba-auction-catalogue__event {
-	justify-self: start;
 	margin: 0;
-	padding: 4px 10px;
+	padding: 6px 12px;
 	border-radius: 99px;
 	background: var(--mhba-auction-accent-soft);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.mhba-auction-catalogue__change,
+.mhba-auction-catalogue__events button {
+	min-height: 44px;
+	padding: 6px 14px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+	background: var(--mhba-auction-surface);
+	color: inherit;
+	font: inherit;
+	font-size: 0.875rem;
+	cursor: pointer;
+}
+
+.mhba-auction-catalogue__events button:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+
+.mhba-auction-catalogue__events {
+	display: grid;
+	gap: 10px;
+	padding: 14px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: var(--mhba-auction-radius);
+	background: var(--mhba-auction-surface);
+}
+
+.mhba-auction-catalogue__events-title {
+	margin: 0;
+	font-size: 1rem;
+}
+
+.mhba-auction-catalogue__error {
+	margin: 0;
+	color: #a1281f;
+}
+
+.mhba-auction-catalogue__event-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mhba-auction-catalogue__event-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 52px;
+	margin: 0;
+	padding: 4px 0;
+}
+
+.mhba-auction-catalogue__event-row + .mhba-auction-catalogue__event-row {
+	border-top: 1px solid var(--mhba-auction-line);
+}
+
+.mhba-auction-catalogue__event-name {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.mhba-auction-catalogue__current {
+	padding: 2px 10px;
+	border-radius: 99px;
+	background: var(--mhba-auction-ok-soft);
+	color: var(--mhba-auction-ok);
 	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.mhba-auction-catalogue__add-event {
+	display: flex;
+	gap: 8px;
+}
+
+.mhba-auction-catalogue__add-event input {
+	flex: 1;
+	min-width: 0;
+	min-height: 44px;
+	padding: 10px 12px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+	font: inherit;
+	font-size: 1rem; /* 16px stops iOS zooming in on focus. */
 }
 
 .mhba-auction-catalogue__search {

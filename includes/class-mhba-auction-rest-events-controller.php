@@ -30,6 +30,25 @@ class MHBA_Auction_REST_Events_Controller extends WP_REST_Terms_Controller {
 	}
 
 	/**
+	 * Core's duplicate-name error talks about terms and taxonomies; managers
+	 * adding an Event on the website see this message, so it says "Event".
+	 *
+	 * @param WP_REST_Request $request Full details about the request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function create_item( $request ) {
+		$response = parent::create_item( $request );
+		if ( is_wp_error( $response ) && 'term_exists' === $response->get_error_code() ) {
+			return new WP_Error(
+				'term_exists',
+				__( 'There is already an Event with that name.', 'mhba-auction-tracker' ),
+				$response->get_error_data()
+			);
+		}
+		return $response;
+	}
+
+	/**
 	 * A WP_Error if the current user can't read Events, otherwise null.
 	 */
 	private function check_can_read(): ?WP_Error {
