@@ -23,6 +23,19 @@ Donors (`includes/class-mhba-auction-donors*.php`) and Items (`includes/class-mh
 - **Check a stored ID before `get_post()`.** `get_post( 0 )` returns the global `$post` (in REST, the last post saved), not null, so a missing ID stored as meta looks like a real record. Write `$id ? get_post( $id ) : null`, as `MHBA_Auction_Packages::package_id` does.
 - **System-assigned values can't be typed.** Register them with `auth_callback => '__return_false'`, refuse them in `rest_pre_insert`, and show them read-only in the details box.
 
+## Auction page blocks
+
+Each Auction page (ADR-0002) is one plugin block on a block-editor page under `/auction/`. `blocks/catalogue/` with `MHBA_Auction_Catalogue_Block` is the pattern.
+
+- **No build step.** The JavaScript is plain browser JS using the copies WordPress already loads: React as `wp.element` (`createElement`, hooks, `createRoot`), `wp.apiFetch`, `wp.i18n`, `wp.url`. No JSX, no npm packages, nothing compiled, so the release zip is still committed files only. Each script has a hand-kept `*.asset.php` listing its `wp-*` dependencies (what `@wordpress/scripts` would generate); add a dependency there when the script starts using another `wp.*` package.
+- **`block.json` holds the metadata** (name `mhba-auction-tracker/<area>`, `editorScript`, `style`, `supports`). The editor script registers only a placeholder `edit` and `save: () => null`: the block is dynamic.
+- **The server decides who sees what.** `render_callback` returns a log-in prompt (with `wp_login_url()` back to the page) to logged-out visitors and a short message to users without the area's capability; only users with it get the container and the screen's script, which `render` enqueues (so it isn't listed as `viewScript` in `block.json`, which would load it for everyone). Nothing about the data goes in the page for anyone else. Test this at the render seam: `do_blocks()` on the page after `go_to()`.
+- **Data comes from REST only,** through `wp.apiFetch`, which adds the REST nonce (`X-WP-Nonce`) itself; the REST controllers still check the capability on every request. What a screen needs that a route lacks (a Donor's name on an Item, say) becomes a read-only `register_rest_field` on the domain class, tested at the REST seam.
+- **Lists cost a fixed number of queries.** Ask for up to 100 per request (`per_page`, `_fields`, following `X-WP-TotalPages`), and load linked records for the whole page at once (see `MHBA_Auction_Items::load_donors_and_packages`). A test compares the query count for a short and a longer list.
+- **Never page-cached.** A page carrying the block adds `wp_get_nocache_headers()` through `wp_headers` (which runs after the main query) and defines `DONOTCACHEPAGE` for WP Rocket. Production also excludes `/auction/*` in WP Rocket and Cloudflare (#8).
+- **Phone-first CSS** in the block's `style.css`, every class prefixed `mhba-auction-<area>__`, colours as custom properties on the block wrapper: one column with 44 px+ tap targets at 360 px and no sideways scroll; side-by-side from 800 px. Support `align: wide/full` so the page can give a laptop layout room.
+- **No JavaScript unit tests in v1** (ADR-0002): every rule lives in PHP and is tested there, and each ticket ends with a hands-on demo at phone width.
+
 ## Raw SQL and the object cache
 
 Production runs Redis as a persistent object cache, so a value read through WordPress's API may be another request's stale copy.

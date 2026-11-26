@@ -1,0 +1,19 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "mhba-auction-tracker/catalogue",
+	"title": "Auction catalogue",
+	"category": "widgets",
+	"icon": "list-view",
+	"description": "The Current Event's Items, for Auction managers. Put it on the /auction/catalogue/ page.",
+	"keywords": [ "auction", "items", "catalogue" ],
+	"textdomain": "mhba-auction-tracker",
+	"supports": {
+		"align": [ "wide", "full" ],
+		"html": false,
+		"multiple": false,
+		"reusable": false
+	},
+	"editorScript": "file:./editor.js",
+	"style": "file:./style.css"
+}
