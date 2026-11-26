@@ -21,6 +21,27 @@ class MHBA_Auction_Catalogue_Block {
 
 	public static function init(): void {
 		add_action( 'init', array( self::class, 'register' ) );
+		add_filter( 'wp_headers', array( self::class, 'never_cache_the_page' ) );
+	}
+
+	/**
+	 * A page carrying the block is different for every user, so neither page
+	 * cache may store it: no-cache headers for Cloudflare and browsers, and
+	 * DONOTCACHEPAGE, which WP Rocket checks. wp_headers runs after the main
+	 * query, so the page is known.
+	 *
+	 * @param array<string, string|false> $headers Headers WordPress will send.
+	 * @return array<string, string|false>
+	 */
+	public static function never_cache_the_page( $headers ): array {
+		$post = is_singular() ? get_queried_object() : null;
+		if ( ! $post instanceof WP_Post || ! has_block( self::NAME, $post ) ) {
+			return $headers;
+		}
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		return array_merge( $headers, wp_get_nocache_headers() );
 	}
 
 	public static function register(): void {

@@ -99,6 +99,38 @@ class Test_MHBA_Auction_Catalogue_Block extends WP_UnitTestCase {
 		$this->assertTrue( wp_script_is( MHBA_Auction_Catalogue_Block::SCRIPT, 'enqueued' ) );
 	}
 
+	/**
+	 * The headers WordPress sends for a page, logged out (the case a page
+	 * cache would store).
+	 *
+	 * @return array<string, string>
+	 */
+	private function headers_for( int $page_id ): array {
+		wp_set_current_user( 0 );
+		$this->go_to( get_permalink( $page_id ) );
+		return apply_filters( 'wp_headers', array(), $GLOBALS['wp'] );
+	}
+
+	public function test_a_page_with_the_block_is_not_cached() {
+		$headers = $this->headers_for( $this->page_id );
+
+		$this->assertArrayHasKey( 'Cache-Control', $headers );
+		$this->assertStringContainsString( 'no-cache', $headers['Cache-Control'] );
+		$this->assertStringContainsString( 'no-store', $headers['Cache-Control'] );
+	}
+
+	public function test_a_page_without_the_block_can_be_cached() {
+		$plain = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_status'  => 'publish',
+				'post_content' => '<!-- wp:paragraph --><p>About MHBA</p><!-- /wp:paragraph -->',
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'Cache-Control', $this->headers_for( $plain ) );
+	}
+
 	public function test_managers_are_told_when_there_is_no_current_event() {
 		delete_option( MHBA_Auction_Events::CURRENT_OPTION );
 		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
