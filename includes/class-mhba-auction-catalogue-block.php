@@ -57,7 +57,7 @@ class MHBA_Auction_Catalogue_Block {
 	 */
 	public static function render(): string {
 		if ( ! is_user_logged_in() ) {
-			return self::message(
+			return self::notice_html(
 				sprintf(
 					'%s <a href="%s">%s</a>',
 					esc_html__( 'Please log in to see the Auction catalogue.', 'mhba-auction-tracker' ),
@@ -67,11 +67,11 @@ class MHBA_Auction_Catalogue_Block {
 			);
 		}
 		if ( ! current_user_can( MHBA_Auction_Capabilities::MANAGE ) ) {
-			return self::message( esc_html__( 'This page is for Auction managers.', 'mhba-auction-tracker' ) );
+			return self::notice_html( esc_html__( 'This page is for Auction managers.', 'mhba-auction-tracker' ) );
 		}
 		$event = MHBA_Auction_Events::current();
 		if ( ! $event ) {
-			return self::message( esc_html__( 'There is no Current Event yet. Ask a site administrator to choose one.', 'mhba-auction-tracker' ) );
+			return self::notice_html( esc_html__( 'There is no Current Event yet. Ask a site administrator to choose one.', 'mhba-auction-tracker' ) );
 		}
 
 		wp_enqueue_script( self::SCRIPT );
@@ -102,10 +102,12 @@ class MHBA_Auction_Catalogue_Block {
 	}
 
 	/**
-	 * The page the block is on, so logging in comes back to it.
+	 * The page being viewed, so logging in comes back to it. The queried page,
+	 * not the loop's global post, which a theme template may have moved on.
 	 */
 	private static function this_page_url(): string {
-		$url = get_permalink();
+		$page_id = get_queried_object_id();
+		$url     = $page_id ? get_permalink( $page_id ) : '';
 		return $url ? $url : home_url( '/' );
 	}
 
@@ -114,7 +116,7 @@ class MHBA_Auction_Catalogue_Block {
 	 *
 	 * @param string $html Already-escaped message.
 	 */
-	private static function message( string $html ): string {
+	private static function notice_html( string $html ): string {
 		return sprintf(
 			'<div %s><p class="mhba-auction-catalogue__message">%s</p></div>',
 			get_block_wrapper_attributes(),
