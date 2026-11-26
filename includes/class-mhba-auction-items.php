@@ -239,7 +239,7 @@ class MHBA_Auction_Items {
 			return array();
 		}
 		$placeholders = implode( ',', array_fill( 0, count( $donor_ids ), '%d' ) );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- the placeholders are built above; a grouped count has no core API.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- one %d per Donor ID, built above; a grouped count has no core API.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT donor.meta_value AS donor_id, COUNT(*) AS items
