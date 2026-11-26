@@ -43,6 +43,11 @@
 		</properties>
 	</rule>
 
+	<!-- Block script dependency files keep the name WordPress looks for (editor.asset.php). -->
+	<rule ref="WordPress.Files.FileName.NotHyphenatedLowercase">
+		<exclude-pattern>/blocks/*/*.asset.php</exclude-pattern>
+	</rule>
+
 	<!--
 	Tests: PHPUnit's naming (test-*.php holding Test_* classes), and tests
 	that fake requests ($_GET/$_POST), call core hooks by their real names,
