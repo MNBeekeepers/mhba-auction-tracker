@@ -96,6 +96,21 @@ class Test_MHBA_Auction_Donors_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( 'Søren Ærø', get_post_meta( $donor->ID, 'mhba_auction_contact_person', true ) );
 	}
 
+	public function test_non_ascii_contact_details_survive_an_edit_and_reload() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+		$donor_id = $this->create_donor( 'Example Apiary' )->get_data()['id'];
+		$details  = array(
+			'mhba_auction_contact_person' => 'Zoë Ærø',
+			'mhba_auction_address'        => "Storgata 5 & 7\nTromsø",
+			'mhba_auction_notes'          => 'Brød & Honning, "every year"',
+		);
+
+		$this->dispatch( 'POST', self::ROUTE . '/' . $donor_id, array( 'meta' => $details ) );
+		$reloaded = $this->dispatch( 'GET', self::ROUTE . '/' . $donor_id, array( 'context' => 'edit' ) );
+
+		$this->assertSame( $details, array_intersect_key( $reloaded->get_data()['meta'], $details ) );
+	}
+
 	public function test_invalid_email_is_rejected() {
 		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
 
@@ -103,6 +118,19 @@ class Test_MHBA_Auction_Donors_REST extends WP_Test_REST_TestCase {
 
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertSame( 0, (int) wp_count_posts( MHBA_Auction_Donors::POST_TYPE )->publish );
+	}
+
+	public function test_invalid_email_error_names_the_email_field_so_the_form_can_show_it_there() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$response = $this->create_donor( 'Example Apiary', array( 'mhba_auction_email' => 'not-an-email' ) );
+
+		$error = $response->as_error();
+		$this->assertSame( 'rest_invalid_param', $error->get_error_code() );
+		$this->assertSame(
+			array( 'mhba_auction_email' => 'The Donor email is not a valid email address.' ),
+			$error->get_error_data()['params']
+		);
 	}
 
 	public function test_email_can_be_left_empty() {
