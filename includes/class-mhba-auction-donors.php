@@ -25,6 +25,37 @@ class MHBA_Auction_Donors {
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_name_as_plain_text' ), 10, 3 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_email' ), 10, 2 );
 		add_filter( 'posts_search', array( __CLASS__, 'search_contact_details' ), 10, 2 );
+		add_action( 'rest_api_init', array( __CLASS__, 'register_list_fields' ) );
+	}
+
+	/**
+	 * A read-only REST field the Donors list shows: how many Items the Donor
+	 * has given in the Current Event.
+	 */
+	public static function register_list_fields(): void {
+		register_rest_field(
+			self::POST_TYPE,
+			'mhba_auction_current_event_items',
+			array(
+				'get_callback' => array( __CLASS__, 'current_event_items' ),
+				'schema'       => array(
+					'description' => __( 'How many Items the Donor has given in the Current Event.', 'mhba-auction-tracker' ),
+					'type'        => 'integer',
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+				),
+			)
+		);
+	}
+
+	/**
+	 * The Donor's Item count in the Current Event.
+	 *
+	 * @param array<string, mixed> $donor The Donor as REST prepares it.
+	 */
+	public static function current_event_items( array $donor ): int {
+		$counts = MHBA_Auction_Items::current_event_counts_by_donor( array( (int) $donor['id'] ) );
+		return $counts[ (int) $donor['id'] ] ?? 0;
 	}
 
 	/**
