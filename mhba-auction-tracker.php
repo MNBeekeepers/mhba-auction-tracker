@@ -33,6 +33,7 @@ require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-packages.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-packages-admin.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-settings.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-admin.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-catalogue-block.php';
 
 MHBA_Auction_Capabilities::init();
 MHBA_Auction_Roles::init( MHBA_AUCTION_FILE );
@@ -45,3 +46,4 @@ MHBA_Auction_Packages::init();
 MHBA_Auction_Packages_Admin::init();
 MHBA_Auction_Settings::init();
 MHBA_Auction_Admin::init();
+MHBA_Auction_Catalogue_Block::init();

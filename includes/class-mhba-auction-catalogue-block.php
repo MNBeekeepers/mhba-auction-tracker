@@ -1,0 +1,103 @@
+<?php
+/**
+ * The catalogue block: the Current Event's Items on an Auction page.
+ *
+ * The page is drawn here, on the server, so who sees what is decided in PHP:
+ * only Auction managers get the list (and its script); everyone else gets a
+ * message and no data. The list itself is JavaScript (view.js) reading the
+ * Items REST route, whose permission checks still apply.
+ *
+ * @package MHBA_Auction_Tracker
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class MHBA_Auction_Catalogue_Block {
+
+	const NAME = 'mhba-auction-tracker/catalogue';
+
+	/** Script handle of the list (view.js), loaded for managers only. */
+	const SCRIPT = 'mhba-auction-catalogue-view';
+
+	public static function init(): void {
+		add_action( 'init', array( self::class, 'register' ) );
+	}
+
+	public static function register(): void {
+		self::register_script();
+		register_block_type(
+			MHBA_AUCTION_DIR . 'blocks/catalogue',
+			array( 'render_callback' => array( self::class, 'render' ) )
+		);
+	}
+
+	/**
+	 * The block's HTML for the current user.
+	 */
+	public static function render(): string {
+		if ( ! is_user_logged_in() ) {
+			return self::message(
+				sprintf(
+					'%s <a href="%s">%s</a>',
+					esc_html__( 'Please log in to see the Auction catalogue.', 'mhba-auction-tracker' ),
+					esc_url( wp_login_url( self::this_page_url() ) ),
+					esc_html__( 'Log in', 'mhba-auction-tracker' )
+				)
+			);
+		}
+		if ( ! current_user_can( MHBA_Auction_Capabilities::MANAGE ) ) {
+			return self::message( esc_html__( 'This page is for Auction managers.', 'mhba-auction-tracker' ) );
+		}
+		$event = MHBA_Auction_Events::current();
+		if ( ! $event ) {
+			return self::message( esc_html__( 'There is no Current Event yet. Ask a site administrator to choose one.', 'mhba-auction-tracker' ) );
+		}
+
+		wp_enqueue_script( self::SCRIPT );
+		return sprintf(
+			'<div %s data-event-id="%d" data-event-name="%s"><p class="mhba-auction-catalogue__message">%s</p></div>',
+			get_block_wrapper_attributes(),
+			$event->term_id,
+			esc_attr( $event->name ),
+			esc_html__( 'Loading the Items…', 'mhba-auction-tracker' )
+		);
+	}
+
+	/**
+	 * Registers the list script with the WordPress scripts it uses, listed by
+	 * hand in view.asset.php (no build step). Enqueued by render() for
+	 * managers only. wp-api-fetch sends the REST nonce on every request.
+	 */
+	public static function register_script(): void {
+		$asset = require MHBA_AUCTION_DIR . 'blocks/catalogue/view.asset.php';
+		wp_register_script(
+			self::SCRIPT,
+			plugins_url( 'blocks/catalogue/view.js', MHBA_AUCTION_FILE ),
+			$asset['dependencies'],
+			$asset['version'],
+			array( 'in_footer' => true )
+		);
+		wp_set_script_translations( self::SCRIPT, 'mhba-auction-tracker' );
+	}
+
+	/**
+	 * The page the block is on, so logging in comes back to it.
+	 */
+	private static function this_page_url(): string {
+		$url = get_permalink();
+		return $url ? $url : home_url( '/' );
+	}
+
+	/**
+	 * A short notice in place of the list.
+	 *
+	 * @param string $html Already-escaped message.
+	 */
+	private static function message( string $html ): string {
+		return sprintf(
+			'<div %s><p class="mhba-auction-catalogue__message">%s</p></div>',
+			get_block_wrapper_attributes(),
+			$html
+		);
+	}
+}
