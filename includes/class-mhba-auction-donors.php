@@ -159,10 +159,15 @@ class MHBA_Auction_Donors {
 	public static function reject_invalid_email( $prepared_post, $request ) {
 		$meta = $request['meta'];
 		if ( is_array( $meta ) && isset( $meta[ self::EMAIL ] ) && ! self::is_valid_email( (string) $meta[ self::EMAIL ] ) ) {
+			$message = __( 'The Donor email is not a valid email address.', 'mhba-auction-tracker' );
+			// params names the field, as core's own validation errors do, so the form shows it there.
 			return new WP_Error(
 				'rest_invalid_param',
-				__( 'The Donor email is not a valid email address.', 'mhba-auction-tracker' ),
-				array( 'status' => 400 )
+				$message,
+				array(
+					'status' => 400,
+					'params' => array( self::EMAIL => $message ),
+				)
 			);
 		}
 		return $prepared_post;
