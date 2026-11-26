@@ -14,9 +14,11 @@
 		"lint:js": "bin/lint-js.sh",
 		"lint": "bin/lint-js.sh && wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker vendor/bin/phpcs",
 		"lint:fix": "wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker vendor/bin/phpcbf",
-		"build:zip": "bin/build-zip.sh"
+		"build:zip": "bin/build-zip.sh",
+		"browse": "node bin/browse.cjs"
 	},
 	"devDependencies": {
-		"@wordpress/env": "^12.1.0"
+		"@wordpress/env": "^12.1.0",
+		"playwright-core": "1.63.0"
 	}
 }
