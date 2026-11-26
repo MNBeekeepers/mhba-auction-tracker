@@ -30,6 +30,9 @@ class MHBA_Auction_Items {
 	/** The Item's Package (post ID): system-assigned, see MHBA_Auction_Packages. */
 	const PACKAGE = 'mhba_auction_package';
 
+	/** Query var marking an Items query whose Donors and Packages are loaded with it. */
+	const WITH_DONORS_AND_PACKAGES = 'mhba_auction_with_donors_and_packages';
+
 	const PLEDGED  = 'pledged';
 	const RECEIVED = 'received';
 
@@ -40,6 +43,112 @@ class MHBA_Auction_Items {
 		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 4 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_description_as_plain_text' ), 10, 3 );
+		add_action( 'rest_api_init', array( __CLASS__, 'register_list_fields' ) );
+		add_filter( 'rest_' . self::POST_TYPE . '_query', array( __CLASS__, 'load_donors_and_packages_with_rest_lists' ) );
+		add_filter( 'the_posts', array( __CLASS__, 'load_donors_and_packages' ), 10, 2 );
+	}
+
+	/**
+	 * Marks REST lists of Items, so load_donors_and_packages() loads their
+	 * Donors and Packages in one go.
+	 *
+	 * @param array<string, mixed> $args WP_Query arguments for the list.
+	 * @return array<string, mixed>
+	 */
+	public static function load_donors_and_packages_with_rest_lists( $args ): array {
+		$args[ self::WITH_DONORS_AND_PACKAGES ] = true;
+		return $args;
+	}
+
+	/**
+	 * Loads every listed Item's Donor and Package, with their meta, in two
+	 * queries, so the list fields don't cost queries per row (1 GB host).
+	 *
+	 * @param WP_Post[] $posts The Items found.
+	 * @param WP_Query  $query The query that found them.
+	 * @return WP_Post[]
+	 */
+	public static function load_donors_and_packages( $posts, $query ) {
+		if ( ! $posts || ! $query->get( self::WITH_DONORS_AND_PACKAGES ) ) {
+			return $posts;
+		}
+		$item_ids = wp_list_pluck( $posts, 'ID' );
+		update_meta_cache( 'post', $item_ids );
+		$linked = array();
+		foreach ( $item_ids as $item_id ) {
+			$linked[] = (int) get_post_meta( $item_id, self::DONOR, true );
+			$linked[] = (int) get_post_meta( $item_id, self::PACKAGE, true );
+		}
+		$linked = array_values( array_unique( array_filter( $linked ) ) );
+		if ( $linked ) {
+			get_posts(
+				array(
+					'post__in'               => $linked,
+					'post_type'              => array( MHBA_Auction_Donors::POST_TYPE, MHBA_Auction_Packages::POST_TYPE ),
+					'post_status'            => 'any',
+					'numberposts'            => count( $linked ),
+					'no_found_rows'          => true,
+					'update_post_term_cache' => false,
+				)
+			);
+		}
+		return $posts;
+	}
+
+	/**
+	 * Read-only REST fields the Items list shows, so a list needs no extra
+	 * request per Donor or Package: the Donor's name and the Package number
+	 * (P1, P2, …).
+	 */
+	public static function register_list_fields(): void {
+		register_rest_field(
+			self::POST_TYPE,
+			'mhba_auction_donor_name',
+			array(
+				'get_callback' => array( __CLASS__, 'donor_name' ),
+				'schema'       => array(
+					'description' => __( "The Item's Donor, by name.", 'mhba-auction-tracker' ),
+					'type'        => 'string',
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+				),
+			)
+		);
+		register_rest_field(
+			self::POST_TYPE,
+			'mhba_auction_package_label',
+			array(
+				'get_callback' => array( __CLASS__, 'package_label' ),
+				'schema'       => array(
+					'description' => __( "The number of the Item's Package, P1, P2, …", 'mhba-auction-tracker' ),
+					'type'        => 'string',
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+				),
+			)
+		);
+	}
+
+	/**
+	 * The Item's Donor's name, or '' if the Donor is gone.
+	 *
+	 * @param array<string, mixed> $item The Item as REST prepares it.
+	 */
+	public static function donor_name( array $item ): string {
+		$donor_id = (int) get_post_meta( $item['id'], self::DONOR, true );
+		// get_post( 0 ) is the global post, not null, so never ask for it.
+		$donor = $donor_id ? get_post( $donor_id ) : null;
+		return $donor && MHBA_Auction_Donors::POST_TYPE === $donor->post_type ? $donor->post_title : '';
+	}
+
+	/**
+	 * The Item's Package number as shown (P1, P2, …), or '' if it has none.
+	 *
+	 * @param array<string, mixed> $item The Item as REST prepares it.
+	 */
+	public static function package_label( array $item ): string {
+		$package_id = MHBA_Auction_Packages::package_id( $item['id'] );
+		return $package_id ? MHBA_Auction_Packages::label( $package_id ) : '';
 	}
 
 	/**
