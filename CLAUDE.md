@@ -20,6 +20,8 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
   - `npm run lint` — WordPress Coding Standards (`phpcs.xml.dist`); `npm run lint:fix` fixes what it can. CI (`.github/workflows/ci.yml`) runs lint and tests on every PR
   - `npm run composer -- install` — install the PHPUnit and PHPCS dev dependencies into `vendor/` (once, or after `composer.json` changes)
   - `npm run build:zip` — release zip in `build/`, built from committed files only (see `.gitattributes`)
+  - `npm run browse -- <path> [--width=360] [--user=<login>] [--steps=<demo.cjs>]` — open a local page in headless Chrome, logged in, and list console errors, failed requests and sideways scroll; `--steps` clicks through a demo (see `bin/browse.cjs`). Use it to check a screen and before handing Q a demo
+- If Windows Chrome can't load localhost:8888 but `curl` from WSL can, WSL's localhost forwarding has dropped (an open tab then looks like dead buttons): Q runs `wsl --shutdown` in PowerShell, then `npm run env:start`.
 - WordPress core source (to check core behaviour): `~/.wp-env/wp-env-mhba-auction-tracker-*/WordPress/`, readable with Grep/Read from WSL.
 - The repo root is the plugin directory (`mhba-auction-tracker/`); main file `mhba-auction-tracker.php`.
 

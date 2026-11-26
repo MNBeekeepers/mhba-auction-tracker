@@ -34,7 +34,9 @@ Each Auction page (ADR-0002) is one plugin block on a block-editor page under `/
 - **Lists show every record outside the Trash.** REST collections return only published posts unless asked, and Items can be drafts (wp-admin's Save Draft, or a REST create without `status`). A list asks for `status: 'publish,draft,pending,private'`, as `view.js` does, so its rows and counts match the catalogue.
 - **Lists cost a fixed number of queries.** Ask for up to 100 per request (`per_page`, `_fields`, following `X-WP-TotalPages`), and load linked records for the whole page at once (see `MHBA_Auction_Items::load_donors_and_packages`). A test compares the query count for a short and a longer list.
 - **Never page-cached.** A page carrying the block adds `wp_get_nocache_headers()` through `wp_headers` (which runs after the main query) and defines `DONOTCACHEPAGE` for WP Rocket. Production also excludes `/auction/*` in WP Rocket and Cloudflare (#8).
-- **Phone-first CSS** in the block's `style.css`, every class prefixed `mhba-auction-<area>__`, colours as custom properties on the block wrapper: one column with 44 px+ tap targets at 360 px and no sideways scroll; side-by-side from 800 px. Support `align: wide/full` so the page can give a laptop layout room. Check 360 px in Chrome's device toolbar (F12, then Ctrl+Shift+M); when driving the browser from an agent, where resizing the window may not take, load the page in a 360 px `<iframe>` and compare `scrollWidth` with `clientWidth`.
+- **Phone-first CSS** in the block's `style.css`, every class prefixed `mhba-auction-<area>__`, colours as custom properties on the block wrapper: one column with 44 px+ tap targets at 360 px and no sideways scroll; side-by-side from 800 px. Support `align: wide/full` so the page can give a laptop layout room. Check 360 px in Chrome's device toolbar (F12, then Ctrl+Shift+M); an agent runs `npm run browse -- <path> --width=360`, which reports sideways scroll.
+- **Errors sit beside the control that caused them.** A failed save shows its message next to the button or field the person just used, not at the top of a panel, where a long list pushes it out of view and the button looks dead.
+- **Messages use the glossary's words.** Whatever a person reads says Event, Item, Package, Donor; a core error worded as "term", "taxonomy" or "post" that can reach a screen gets reworded where the plugin's REST controller returns it (see `MHBA_Auction_REST_Events_Controller::create_item`).
 - **No JavaScript unit tests in v1** (ADR-0002): every rule lives in PHP and is tested there, and each ticket ends with a hands-on demo at phone width.
 
 ## Raw SQL and the object cache
@@ -48,6 +50,8 @@ Production runs Redis as a persistent object cache, so a value read through Word
 ## Text and charset
 
 The production database is latin1. Every record that stores free text has a test that round-trips `&` and non-ASCII characters (e.g. `Brød & Honning`) through its real write path, REST or the edit screen.
+
+Core stores term names HTML-escaped (`&` as `&amp;`). An Event name sent out as text (REST fields, `data-` attributes, `sprintf` into an escaped message) goes through `MHBA_Auction_Events::plain_name()`; JavaScript reading core's term routes decodes with `wp.htmlEntities.decodeEntities`.
 
 ## Tests
 

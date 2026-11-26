@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 shopt -s nullglob
-files=(blocks/*/*.js)
+files=(blocks/*/*.js bin/*.cjs)
 if [ ${#files[@]} -eq 0 ]; then
 	echo "lint:js: no block scripts found under blocks/*/" >&2
 	exit 1
