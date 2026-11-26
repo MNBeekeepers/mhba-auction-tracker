@@ -69,18 +69,22 @@ class MHBA_Auction_Catalogue_Block {
 		if ( ! current_user_can( MHBA_Auction_Capabilities::MANAGE ) ) {
 			return self::notice_html( esc_html__( 'This page is for Auction managers.', 'mhba-auction-tracker' ) );
 		}
-		$event = MHBA_Auction_Events::current();
-		if ( ! $event ) {
-			return self::notice_html( esc_html__( 'There is no Current Event yet. Ask a site administrator to choose one.', 'mhba-auction-tracker' ) );
-		}
+		// With no Current Event the screen still loads, so a manager can add or choose one.
+		$event   = MHBA_Auction_Events::current();
+		$name    = $event ? MHBA_Auction_Events::plain_name( $event ) : '';
+		$showing = $event
+			/* translators: %s: the Current Event's name. */
+			? sprintf( __( 'Showing: %s', 'mhba-auction-tracker' ), $name )
+			: __( 'There is no Current Event yet.', 'mhba-auction-tracker' );
 
 		wp_enqueue_script( self::SCRIPT );
 		return sprintf(
-			'<div %s data-event-id="%d" data-event-name="%s"><p class="mhba-auction-catalogue__message">%s</p></div>',
+			'<div %s data-event-id="%d" data-event-name="%s"><p class="mhba-auction-catalogue__event">%s</p><p class="mhba-auction-catalogue__message">%s</p></div>',
 			get_block_wrapper_attributes(),
-			$event->term_id,
-			esc_attr( $event->name ),
-			esc_html__( 'Loading the Items…', 'mhba-auction-tracker' )
+			$event ? $event->term_id : 0,
+			esc_attr( $name ),
+			esc_html( $showing ),
+			esc_html__( 'Loading…', 'mhba-auction-tracker' )
 		);
 	}
 
