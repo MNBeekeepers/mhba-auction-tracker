@@ -1,6 +1,6 @@
 # MHBA Auction Tracker — Claude Code project
 
-A WordPress plugin for tracking the silent/live auction at MHBA's annual banquet (Minnesota Hobby Beekeepers Association, mnbeekeepers.com). Repo: `MNBeekeepers/mhba-auction-tracker` (private). Developed in WSL2 (Debian) at `~/mhba-auction-tracker`.
+A WordPress plugin for tracking the silent/live auction at MHBA's annual banquet (Minnesota Hobby Beekeepers Association, mnbeekeepers.com). Repo: `quilaho/mhba-auction-tracker` (private; moved from the MNBeekeepers org, whose old URLs redirect). Developed in WSL2 (Debian) at `~/mhba-auction-tracker`.
 
 Q (Quintin Holmberg) is MHBA's Vice President and runs the website. He is a data/analytics consultant, not a career WordPress developer — prefer the simplest safe approach, and explain WordPress-specific choices briefly when making them.
 
@@ -8,12 +8,13 @@ Q (Quintin Holmberg) is MHBA's Vice President and runs the website. He is a data
 - WordPress core 7.0, PHP 8.4, MariaDB 10.5 (charset **latin1** — watch for mojibake; test non-ASCII names). Redis object cache, WP Rocket + Cloudflare page caching (bidding/live views must not be page-cached).
 - Theme: Beaver Builder child theme (`bb-theme-child`). Membership: s2Member Pro.
 - Hosted on a small Cloudways box (1 GB RAM): keep queries cheap, no long-running PHP, no polling faster than needed.
-- Sibling repo `MNBeekeepers/mhba` (Windows: `C:\Users\quint\Claude\Projects\MHBA`) holds MHBA's other plugins and the site reference docs (`docs/wordpress-site.md`). If member data is needed, use its REST route `/wp-json/mhba/v1/members` rather than copying code or data.
+- Sibling repo `quilaho/mhba` (Windows: `C:\Users\quint\Claude\Projects\MHBA`) holds MHBA's other plugins and the site reference docs (`docs/wordpress-site.md`). If member data is needed, use its REST route `/wp-json/mhba/v1/members` rather than copying code or data.
 
 ## Local development
 - Local WordPress runs in Docker via **wp-env** (`.wp-env.json`, pinned to WP 7.0 / PHP 8.4). PHP and Composer are **not** installed in WSL — run PHP tooling inside the containers:
   - `npm run env:start` / `npm run env:stop` — site at http://localhost:8888 (admin/password), tests site at :8889
   - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container. Add `--user=admin` when saving posts with terms: with no user, core drops `tax_input`, so the Item lands in the Current Event
+  - `npm run seed` — fake demo data for a ticket's demo (Current Event, Donors, Items, `/auction/` pages); safe to rerun. Extend `bin/seed-demo.php` when a ticket needs more
   - `npm run test` — the PHPUnit suite (`tests/test-*.php`, WordPress's own test library) in the tests container. Starts wp-env if needed and prints only PHPUnit's output, so read it whole. Pass PHPUnit args after `--`, e.g. `npm run test -- --filter current_event`; a filter that matches nothing fails
   - `npm run test:mutate -- <file> '<sed expr>' --filter <test>` — prove a test can go red (see `bin/mutate.sh`)
   - `npm run lint` — WordPress Coding Standards (`phpcs.xml.dist`); `npm run lint:fix` fixes what it can. CI (`.github/workflows/ci.yml`) runs lint and tests on every PR
@@ -55,7 +56,9 @@ Q is new to this workflow, so coach as we go:
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues on `MNBeekeepers/mhba-auction-tracker` (via `gh`). See `docs/agents/issue-tracker.md`.
+Issues and specs live in GitHub Issues on `quilaho/mhba-auction-tracker` (via `gh`). See `docs/agents/issue-tracker.md`.
+
+When a session starts work on a GitHub issue, rename the session to `#<n> <issue title>`, without the release prefix (e.g. `#18 Every Item gets a Package of one`), before anything else.
 
 ### Triage labels
 
