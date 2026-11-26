@@ -1,5 +1,6 @@
 /**
- * The Items list on the catalogue page, for Auction managers.
+ * The catalogue page, for Auction managers: which Event it's showing, the
+ * Events panel (add one, choose the Current Event), and the Items list.
  *
  * Plain JavaScript with no build step (see CODING_STANDARDS.md): React comes
  * from the copy WordPress loads (wp.element), and every request goes through
@@ -14,6 +15,8 @@
 	const sprintf = wp.i18n.sprintf;
 
 	const ITEMS_ROUTE = '/wp/v2/mhba_auction_item';
+	const EVENTS_ROUTE = '/wp/v2/mhba_auction_event';
+	const CURRENT_EVENT_ROUTE = '/mhba-auction/v1/current-event';
 	const FIELDS = [ 'id', 'title', 'meta', 'mhba_auction_donor_name', 'mhba_auction_package_label' ];
 	const PER_PAGE = 100; // The most the REST API returns at once.
 	// Every Item that isn't in the Trash: REST lists only published ones unless asked.
@@ -121,7 +124,158 @@
 		);
 	}
 
-	function Catalogue( { eventId, eventName } ) {
+	/**
+	 * Every Event, newest first. One request: there is one Event a year.
+	 *
+	 * @return {Promise<Object[]>} The Events as { id, name }.
+	 */
+	async function fetchEvents() {
+		const events = await wp.apiFetch( {
+			path: wp.url.addQueryArgs( EVENTS_ROUTE, {
+				per_page: PER_PAGE,
+				// Names needn't start with the year, so newest-created comes first.
+				orderby: 'id',
+				order: 'desc',
+				hide_empty: false,
+				_fields: 'id,name',
+			} ),
+		} );
+		// Core sends term names HTML-escaped ("&amp;"); React escapes them again.
+		return events.map( ( e ) => ( { id: e.id, name: wp.htmlEntities.decodeEntities( e.name ) } ) );
+	}
+
+	/**
+	 * The Events: which is current, a button to make another current, and a
+	 * box to add one.
+	 *
+	 * @param {Object}   props
+	 * @param {Object}   props.current  The Current Event, { id, name }; id 0 if none.
+	 * @param {Function} props.onChange Called with the new Current Event.
+	 */
+	function EventsPanel( { current, onChange } ) {
+		const [ events, setEvents ] = useState( null );
+		const [ newName, setNewName ] = useState( '' );
+		const [ busy, setBusy ] = useState( false );
+		const [ error, setError ] = useState( '' );
+
+		useEffect( () => {
+			fetchEvents().then( setEvents, showError );
+		}, [] );
+
+		function showError( e ) {
+			setError( ( e && e.message ) || __( 'Something went wrong. Please try again.', 'mhba-auction-tracker' ) );
+		}
+
+		/**
+		 * Runs a change, then reloads the Events and the Current Event.
+		 *
+		 * @param {Function} change Returns a promise.
+		 */
+		function reloadAfter( change ) {
+			setBusy( true );
+			setError( '' );
+			return change()
+				.then( () => Promise.all( [ fetchEvents(), wp.apiFetch( { path: CURRENT_EVENT_ROUTE } ) ] ) )
+				.then( ( [ list, now ] ) => {
+					setEvents( list );
+					onChange( now );
+				} )
+				.catch( showError )
+				.finally( () => setBusy( false ) );
+		}
+
+		function makeCurrent( id ) {
+			reloadAfter( () => wp.apiFetch( { path: CURRENT_EVENT_ROUTE, method: 'POST', data: { id } } ) );
+		}
+
+		function addEvent( e ) {
+			e.preventDefault();
+			const name = newName.trim();
+			if ( ! name ) {
+				return;
+			}
+			reloadAfter( () => wp.apiFetch( { path: EVENTS_ROUTE, method: 'POST', data: { name } } ).then( () => setNewName( '' ) ) );
+		}
+
+		return el(
+			'section',
+			{ className: 'mhba-auction-catalogue__events', 'aria-label': __( 'Events', 'mhba-auction-tracker' ) },
+			el( 'h2', { className: 'mhba-auction-catalogue__events-title' }, __( 'Events', 'mhba-auction-tracker' ) ),
+			error && el( 'p', { className: 'mhba-auction-catalogue__error', role: 'alert' }, error ),
+			! events
+				? el( 'p', { className: 'mhba-auction-catalogue__message' }, __( 'Loading the Events…', 'mhba-auction-tracker' ) )
+				: el(
+					'ul',
+					{ className: 'mhba-auction-catalogue__event-list' },
+					events.map( ( event ) =>
+						el(
+							'li',
+							{ key: event.id, className: 'mhba-auction-catalogue__event-row' },
+							el( 'span', { className: 'mhba-auction-catalogue__event-name' }, event.name ),
+							event.id === current.id
+								? el( 'span', { className: 'mhba-auction-catalogue__current' }, __( 'Current', 'mhba-auction-tracker' ) )
+								: el(
+									'button',
+									{ type: 'button', disabled: busy, onClick: () => makeCurrent( event.id ) },
+									__( 'Make current', 'mhba-auction-tracker' )
+								)
+						)
+					)
+				),
+			el(
+				'form',
+				{ className: 'mhba-auction-catalogue__add-event', onSubmit: addEvent },
+				el( 'input', {
+					type: 'text',
+					value: newName,
+					onChange: ( e ) => setNewName( e.target.value ),
+					placeholder: __( 'New Event, e.g. 2028 Banquet', 'mhba-auction-tracker' ),
+					'aria-label': __( 'New Event name', 'mhba-auction-tracker' ),
+				} ),
+				el( 'button', { type: 'submit', disabled: busy || ! newName.trim() }, __( 'Add Event', 'mhba-auction-tracker' ) )
+			)
+		);
+	}
+
+	/**
+	 * The whole screen: which Event is showing, the Events panel, and that
+	 * Event's Items.
+	 *
+	 * @param {Object} props
+	 * @param {Object} props.initial The Current Event when the page loaded, { id, name }.
+	 */
+	function Screen( { initial } ) {
+		const [ event, setEvent ] = useState( initial );
+		// With no Current Event there is nothing else to do, so the panel starts open.
+		const [ panelOpen, setPanelOpen ] = useState( ! initial.id );
+
+		return el(
+			'div',
+			{ className: 'mhba-auction-catalogue__screen' },
+			el(
+				'div',
+				{ className: 'mhba-auction-catalogue__bar' },
+				el(
+					'p',
+					{ className: 'mhba-auction-catalogue__event' },
+					event.id
+						? sprintf( /* translators: %s: the Current Event's name. */ __( 'Showing: %s', 'mhba-auction-tracker' ), event.name )
+						: __( 'There is no Current Event yet.', 'mhba-auction-tracker' )
+				),
+				el(
+					'button',
+					{ type: 'button', className: 'mhba-auction-catalogue__change', 'aria-expanded': panelOpen, onClick: () => setPanelOpen( ! panelOpen ) },
+					panelOpen ? __( 'Close Events', 'mhba-auction-tracker' ) : __( 'Change Event', 'mhba-auction-tracker' )
+				)
+			),
+			panelOpen && el( EventsPanel, { current: event, onChange: setEvent } ),
+			event.id
+				? el( Catalogue, { key: event.id, eventId: event.id } )
+				: el( 'p', { className: 'mhba-auction-catalogue__message' }, __( 'Add an Event to start cataloguing.', 'mhba-auction-tracker' ) )
+		);
+	}
+
+	function Catalogue( { eventId } ) {
 		const [ rows, setRows ] = useState( null );
 		const [ error, setError ] = useState( '' );
 		const [ query, setQuery ] = useState( '' );
@@ -166,7 +320,6 @@
 			el(
 				'div',
 				{ className: 'mhba-auction-catalogue__list-side' },
-				el( 'p', { className: 'mhba-auction-catalogue__event' }, eventName ),
 				el( 'input', {
 					className: 'mhba-auction-catalogue__search',
 					type: 'search',
@@ -207,7 +360,7 @@
 
 	document.querySelectorAll( '.wp-block-mhba-auction-tracker-catalogue[data-event-id]' ).forEach( ( root ) => {
 		wp.element.createRoot( root ).render(
-			el( Catalogue, { eventId: Number( root.dataset.eventId ), eventName: root.dataset.eventName } )
+			el( Screen, { initial: { id: Number( root.dataset.eventId ), name: root.dataset.eventName || '' } } )
 		);
 	} );
 } )( window.wp );

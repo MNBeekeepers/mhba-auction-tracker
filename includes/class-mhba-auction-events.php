@@ -70,6 +70,14 @@ class MHBA_Auction_Events {
 	}
 
 	/**
+	 * An Event's name as plain text. Core saves term names HTML-escaped
+	 * ("Brød & Honning" as "Brød &amp; Honning").
+	 */
+	public static function plain_name( WP_Term $event ): string {
+		return wp_specialchars_decode( $event->name, ENT_QUOTES );
+	}
+
+	/**
 	 * Whether a term ID is an existing Event.
 	 */
 	public static function is_event( int $term_id ): bool {

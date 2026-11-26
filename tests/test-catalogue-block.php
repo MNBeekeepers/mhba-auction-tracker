@@ -99,6 +99,14 @@ class Test_MHBA_Auction_Catalogue_Block extends WP_UnitTestCase {
 		$this->assertTrue( wp_script_is( MHBA_Auction_Catalogue_Block::SCRIPT, 'enqueued' ) );
 	}
 
+	public function test_managers_see_which_event_the_page_is_showing() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$text = wp_strip_all_tags( $this->render_on_page() );
+
+		$this->assertStringContainsString( 'Showing: Example Banquet 2027', $text );
+	}
+
 	/**
 	 * The headers WordPress sends for a page, logged out (the case a page
 	 * cache would store).
@@ -131,14 +139,15 @@ class Test_MHBA_Auction_Catalogue_Block extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'Cache-Control', $this->headers_for( $plain ) );
 	}
 
-	public function test_managers_are_told_when_there_is_no_current_event() {
+	public function test_managers_with_no_current_event_get_the_screen_to_add_one() {
 		delete_option( MHBA_Auction_Events::CURRENT_OPTION );
 		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
 
 		$html = $this->render_on_page();
 
-		$this->assertStringContainsString( 'There is no Current Event', $html );
-		$this->assertStringNotContainsString( 'data-event-id', $html );
-		$this->assertFalse( wp_script_is( MHBA_Auction_Catalogue_Block::SCRIPT, 'enqueued' ) );
+		$this->assertStringContainsString( 'There is no Current Event', wp_strip_all_tags( $html ) );
+		$this->assertStringNotContainsString( 'site administrator', $html );
+		$this->assertStringContainsString( 'data-event-id="0"', $html );
+		$this->assertTrue( wp_script_is( MHBA_Auction_Catalogue_Block::SCRIPT, 'enqueued' ) );
 	}
 }
