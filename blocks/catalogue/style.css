@@ -1,1 +1,193 @@
-/* Auction catalogue block. */
+/*
+ * Auction catalogue block. Phone-first: one column at 360 px with 44 px+ tap
+ * targets; from 800 px the list leaves room on the right for the Item form.
+ * Colours are tokens on the block, so a theme can override them.
+ */
+.wp-block-mhba-auction-tracker-catalogue {
+	--mhba-auction-surface: #fff;
+	--mhba-auction-ink: inherit;
+	--mhba-auction-muted: #5d6862;
+	--mhba-auction-line: #dfe3dd;
+	--mhba-auction-accent: #b86e00;
+	--mhba-auction-accent-soft: #fbefd9;
+	--mhba-auction-ok: #2f7a4b;
+	--mhba-auction-ok-soft: #e1f1e6;
+	--mhba-auction-warn: #8a5a00;
+	--mhba-auction-warn-soft: #fff1cc;
+	--mhba-auction-radius: 10px;
+
+	box-sizing: border-box;
+	max-width: 100%;
+	color: var(--mhba-auction-ink);
+}
+
+.wp-block-mhba-auction-tracker-catalogue *,
+.wp-block-mhba-auction-tracker-catalogue *::before,
+.wp-block-mhba-auction-tracker-catalogue *::after {
+	box-sizing: border-box;
+}
+
+.mhba-auction-catalogue__message {
+	color: var(--mhba-auction-muted);
+	margin: 0;
+	padding: 14px 0;
+}
+
+.mhba-auction-catalogue__layout {
+	display: grid;
+	gap: 16px;
+}
+
+.mhba-auction-catalogue__list-side {
+	display: grid;
+	gap: 10px;
+	min-width: 0;
+}
+
+.mhba-auction-catalogue__event {
+	justify-self: start;
+	margin: 0;
+	padding: 4px 10px;
+	border-radius: 99px;
+	background: var(--mhba-auction-accent-soft);
+	font-size: 0.8125rem;
+}
+
+.mhba-auction-catalogue__search {
+	width: 100%;
+	min-height: 48px;
+	padding: 12px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+	background: var(--mhba-auction-surface);
+	font: inherit;
+	font-size: 1rem; /* 16px stops iOS zooming in on focus. */
+}
+
+.mhba-auction-catalogue__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.mhba-auction-catalogue__chips button {
+	min-height: 44px;
+	padding: 6px 14px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 99px;
+	background: var(--mhba-auction-surface);
+	color: inherit;
+	font: inherit;
+	font-size: 0.875rem;
+	cursor: pointer;
+}
+
+.mhba-auction-catalogue__chips button[aria-pressed="true"] {
+	border-color: var(--mhba-auction-accent);
+	background: var(--mhba-auction-accent-soft);
+	font-weight: 600;
+}
+
+.mhba-auction-catalogue__count,
+.mhba-auction-catalogue__number,
+.mhba-auction-catalogue__value {
+	font-variant-numeric: tabular-nums;
+}
+
+.mhba-auction-catalogue__items {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: var(--mhba-auction-radius);
+	background: var(--mhba-auction-surface);
+}
+
+.mhba-auction-catalogue__item {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: 4px 12px;
+	min-height: 64px;
+	margin: 0;
+	padding: 14px;
+}
+
+.mhba-auction-catalogue__item + .mhba-auction-catalogue__item {
+	border-top: 1px solid var(--mhba-auction-line);
+}
+
+.mhba-auction-catalogue__number {
+	grid-row: span 2;
+	align-self: center;
+	min-width: 2.2em;
+	color: var(--mhba-auction-muted);
+	font-weight: 700;
+}
+
+.mhba-auction-catalogue__title {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.mhba-auction-catalogue__value {
+	text-align: right;
+}
+
+.mhba-auction-catalogue__sub {
+	grid-column: 2 / 4;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	color: var(--mhba-auction-muted);
+	font-size: 0.8125rem;
+	overflow-wrap: anywhere;
+}
+
+.mhba-auction-catalogue__status {
+	padding: 2px 8px;
+	border-radius: 99px;
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.mhba-auction-catalogue__status.is-pledged {
+	background: var(--mhba-auction-warn-soft);
+	color: var(--mhba-auction-warn);
+}
+
+.mhba-auction-catalogue__status.is-received {
+	background: var(--mhba-auction-ok-soft);
+	color: var(--mhba-auction-ok);
+}
+
+.mhba-auction-catalogue__package {
+	color: var(--mhba-auction-accent);
+	font-weight: 600;
+}
+
+/* On a phone the form will replace the list (next ticket), so it starts hidden. */
+.mhba-auction-catalogue__detail {
+	display: none;
+}
+
+@media (min-width: 800px) {
+	.mhba-auction-catalogue__layout {
+		grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+		align-items: start;
+	}
+
+	.mhba-auction-catalogue__detail {
+		display: block;
+		position: sticky;
+		top: 12px;
+		padding: 16px;
+		border: 1px dashed var(--mhba-auction-line);
+		border-radius: var(--mhba-auction-radius);
+		color: var(--mhba-auction-muted);
+	}
+
+	.mhba-auction-catalogue__detail p {
+		margin: 0;
+	}
+}

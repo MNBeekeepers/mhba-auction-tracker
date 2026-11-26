@@ -9,6 +9,7 @@
 	"keywords": [ "auction", "items", "catalogue" ],
 	"textdomain": "mhba-auction-tracker",
 	"supports": {
+		"align": [ "wide", "full" ],
 		"html": false,
 		"multiple": false,
 		"reusable": false

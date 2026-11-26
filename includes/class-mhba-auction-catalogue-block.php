@@ -39,7 +39,7 @@ class MHBA_Auction_Catalogue_Block {
 			return $headers;
 		}
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
-			define( 'DONOTCACHEPAGE', true );
+			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WP Rocket's own flag.
 		}
 		return array_merge( $headers, wp_get_nocache_headers() );
 	}

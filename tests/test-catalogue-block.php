@@ -12,10 +12,12 @@ class Test_MHBA_Auction_Catalogue_Block extends WP_UnitTestCase {
 
 	private int $page_id;
 
+	private int $current_event;
+
 	public function set_up() {
 		parent::set_up();
 		MHBA_Auction_Roles::install();
-		$this->page_id = self::factory()->post->create(
+		$this->page_id       = self::factory()->post->create(
 			array(
 				'post_type'    => 'page',
 				'post_title'   => 'Catalogue',
@@ -36,8 +38,6 @@ class Test_MHBA_Auction_Catalogue_Block extends WP_UnitTestCase {
 		wp_dequeue_script( MHBA_Auction_Catalogue_Block::SCRIPT );
 		parent::tear_down();
 	}
-
-	private int $current_event;
 
 	/**
 	 * The block as it renders on its page, for whoever is logged in.
