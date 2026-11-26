@@ -238,8 +238,9 @@ class MHBA_Auction_Items {
 		if ( ! $event || ! $donor_ids ) {
 			return array();
 		}
-		$placeholders = implode( ',', array_fill( 0, count( $donor_ids ), '%d' ) );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- one %d per Donor ID, built above; a grouped count has no core API.
+		// meta_value is text: compare it as text, so MySQL needn't cast every row.
+		$placeholders = implode( ',', array_fill( 0, count( $donor_ids ), '%s' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- one %s per Donor ID, built above; a grouped count has no core API.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT donor.meta_value AS donor_id, COUNT(*) AS items
@@ -252,7 +253,7 @@ class MHBA_Auction_Items {
 					AND item.post_status IN ('publish', 'draft', 'pending', 'private')
 					AND event.term_taxonomy_id = %d
 				GROUP BY donor.meta_value",
-				array_merge( array( self::DONOR ), $donor_ids, array( self::POST_TYPE, $event->term_taxonomy_id ) )
+				array_merge( array( self::DONOR ), array_map( 'strval', $donor_ids ), array( self::POST_TYPE, $event->term_taxonomy_id ) )
 			)
 		);
 		// phpcs:enable

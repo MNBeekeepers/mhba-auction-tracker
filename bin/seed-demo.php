@@ -56,7 +56,7 @@ function mhba_auction_seed_demo(): void {
 	);
 	$donors        = array();
 	foreach ( $donor_details as $name => $details ) {
-		$donors[] = mhba_auction_seed_find_or_create(
+		$donor_id = mhba_auction_seed_find_or_create(
 			MHBA_Auction_Donors::POST_TYPE,
 			$name,
 			array(
@@ -67,10 +67,11 @@ function mhba_auction_seed_demo(): void {
 		);
 		// A Donor from an older seed gets the details it's missing; none are overwritten.
 		foreach ( $details as $key => $value ) {
-			if ( '' === get_post_meta( end( $donors ), $key, true ) ) {
-				update_post_meta( end( $donors ), $key, $value );
+			if ( '' === get_post_meta( $donor_id, $key, true ) ) {
+				update_post_meta( $donor_id, $key, $value );
 			}
 		}
+		$donors[] = $donor_id;
 	}
 
 	// Description, Donor (index above), estimated value, status, quantity, post status.
