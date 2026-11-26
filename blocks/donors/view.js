@@ -300,10 +300,26 @@
 			setSelected( next );
 			setFormKey( formKey + 1 );
 			selectInUrl( next, false );
+			// Remember the form was opened from the list, so closing it can go back.
+			window.history.replaceState( { donor: next, fromList: selected === null }, '', window.location.href );
 			// On a phone the form replaces the list, so start it at the top.
 			if ( next !== null && window.matchMedia( '(max-width: 799px)' ).matches ) {
 				window.scrollTo( 0, 0 );
 			}
+		}
+
+		/**
+		 * Back to the list. Opened from the list, that's one step back in the
+		 * history, so the browser's back button doesn't reopen the form;
+		 * opened from a link, the list replaces the form's history entry.
+		 */
+		function close() {
+			if ( window.history.state && window.history.state.fromList ) {
+				window.history.back(); // popstate sets the selection.
+				return;
+			}
+			setSelected( null );
+			selectInUrl( null, true );
 		}
 
 		function saved( row ) {
@@ -312,7 +328,9 @@
 			if ( selected === NEW ) {
 				// Now an existing Donor: further saves edit it rather than add another.
 				setSelected( row.id );
+				const fromList = Boolean( window.history.state && window.history.state.fromList );
 				selectInUrl( row.id, true );
+				window.history.replaceState( { donor: row.id, fromList }, '', window.location.href );
 			}
 		}
 
@@ -367,7 +385,7 @@
 				'div',
 				{ className: 'mhba-auction-donors__detail' },
 				formOpen
-					? el( DonorForm, { key: formKey, donor, onSaved: saved, onClose: () => open( null ) } )
+					? el( DonorForm, { key: formKey, donor, onSaved: saved, onClose: close } )
 					: el( 'p', { className: 'mhba-auction-donors__hint' }, __( 'Choose a Donor to edit, or add one.', 'mhba-auction-tracker' ) )
 			)
 		);
