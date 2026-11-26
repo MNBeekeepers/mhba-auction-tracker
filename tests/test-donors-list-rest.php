@@ -110,4 +110,39 @@ class Test_MHBA_Auction_Donors_List_REST extends WP_Test_REST_TestCase {
 			$this->counts_by_donor()
 		);
 	}
+
+	public function test_with_no_current_event_every_donor_shows_none() {
+		$donor_id = $this->create_donor( 'Example Apiary' );
+		$this->create_item( $donor_id );
+		delete_option( MHBA_Auction_Events::CURRENT_OPTION );
+
+		$this->assertSame( array( $donor_id => 0 ), $this->counts_by_donor() );
+	}
+
+	/**
+	 * Database queries one list request makes from a cold object cache.
+	 */
+	private function queries_to_list(): int {
+		global $wpdb;
+		wp_cache_flush();
+		$before = $wpdb->num_queries;
+		$this->assertSame( 200, $this->list_donors()->get_status() );
+		return $wpdb->num_queries - $before;
+	}
+
+	private function add_donors_with_an_item( int $count ): void {
+		for ( $i = 1; $i <= $count; $i++ ) {
+			$this->create_item( $this->create_donor( "Example Apiary {$i}" ) );
+		}
+	}
+
+	public function test_listing_more_donors_takes_no_more_queries() {
+		$this->add_donors_with_an_item( 2 );
+		$for_two = $this->queries_to_list();
+
+		$this->add_donors_with_an_item( 4 );
+		$for_six = $this->queries_to_list();
+
+		$this->assertSame( $for_two, $for_six );
+	}
 }
