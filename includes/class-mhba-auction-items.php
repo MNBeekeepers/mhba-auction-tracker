@@ -224,6 +224,47 @@ class MHBA_Auction_Items {
 	}
 
 	/**
+	 * How many Items each Donor has given in the Current Event, in one query.
+	 * Counts every Item the catalogue lists (not trashed); Donors with none are
+	 * left out.
+	 *
+	 * @param int[] $donor_ids The Donors to count for.
+	 * @return array<int, int> Item counts by Donor ID.
+	 */
+	public static function current_event_counts_by_donor( array $donor_ids ): array {
+		global $wpdb;
+		$event     = MHBA_Auction_Events::current();
+		$donor_ids = array_values( array_filter( array_map( 'intval', $donor_ids ) ) );
+		if ( ! $event || ! $donor_ids ) {
+			return array();
+		}
+		// meta_value is text: compare it as text, so MySQL needn't cast every row.
+		$placeholders = implode( ',', array_fill( 0, count( $donor_ids ), '%s' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- one %s per Donor ID, built above; a grouped count has no core API.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT donor.meta_value AS donor_id, COUNT(*) AS items
+				FROM {$wpdb->postmeta} donor
+				JOIN {$wpdb->posts} item ON item.ID = donor.post_id
+				JOIN {$wpdb->term_relationships} event ON event.object_id = item.ID
+				WHERE donor.meta_key = %s
+					AND donor.meta_value IN ({$placeholders})
+					AND item.post_type = %s
+					AND item.post_status IN ('publish', 'draft', 'pending', 'private')
+					AND event.term_taxonomy_id = %d
+				GROUP BY donor.meta_value",
+				array_merge( array( self::DONOR ), array_map( 'strval', $donor_ids ), array( self::POST_TYPE, $event->term_taxonomy_id ) )
+			)
+		);
+		// phpcs:enable
+		$counts = array();
+		foreach ( $rows as $row ) {
+			$counts[ (int) $row->donor_id ] = (int) $row->items;
+		}
+		return $counts;
+	}
+
+	/**
 	 * The Item's Event term ID, 0 if it has none.
 	 */
 	public static function event_id( int $item_id ): int {

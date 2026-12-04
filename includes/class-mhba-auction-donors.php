@@ -20,11 +20,90 @@ class MHBA_Auction_Donors {
 	const ADDRESS        = 'mhba_auction_address';
 	const NOTES          = 'mhba_auction_notes';
 
+	/** Query flag: count the listed Donors' Items (see count_items). */
+	const WITH_ITEM_COUNTS = 'mhba_auction_with_item_counts';
+
+	/**
+	 * Current Event Item counts by Donor ID, for this request.
+	 *
+	 * @var array<int, int>
+	 */
+	private static array $item_counts = array();
+
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_name_as_plain_text' ), 10, 3 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_email' ), 10, 2 );
 		add_filter( 'posts_search', array( __CLASS__, 'search_contact_details' ), 10, 2 );
+		add_action( 'rest_api_init', array( __CLASS__, 'register_list_fields' ) );
+		add_filter( 'rest_' . self::POST_TYPE . '_query', array( __CLASS__, 'count_items_with_rest_lists' ) );
+		add_filter( 'the_posts', array( __CLASS__, 'count_items' ), 10, 2 );
+	}
+
+	/**
+	 * Marks REST lists of Donors, so count_items() counts their Items in one go.
+	 *
+	 * @param array<string, mixed> $args WP_Query arguments for the list.
+	 * @return array<string, mixed>
+	 */
+	public static function count_items_with_rest_lists( $args ): array {
+		$args[ self::WITH_ITEM_COUNTS ] = true;
+		return $args;
+	}
+
+	/**
+	 * Counts every listed Donor's Current Event Items in one query, so the
+	 * list field doesn't cost a query per row (1 GB host).
+	 *
+	 * @param WP_Post[] $posts The Donors found.
+	 * @param WP_Query  $query The query that found them.
+	 * @return WP_Post[]
+	 */
+	public static function count_items( $posts, $query ) {
+		if ( ! $posts || ! $query->get( self::WITH_ITEM_COUNTS ) ) {
+			return $posts;
+		}
+		$donor_ids = wp_list_pluck( $posts, 'ID' );
+		$counts    = MHBA_Auction_Items::current_event_counts_by_donor( $donor_ids );
+		foreach ( $donor_ids as $donor_id ) {
+			self::$item_counts[ $donor_id ] = $counts[ $donor_id ] ?? 0;
+		}
+		return $posts;
+	}
+
+	/**
+	 * A read-only REST field the Donors list shows: how many Items the Donor
+	 * has given in the Current Event.
+	 */
+	public static function register_list_fields(): void {
+		register_rest_field(
+			self::POST_TYPE,
+			'mhba_auction_current_event_items',
+			array(
+				'get_callback' => array( __CLASS__, 'current_event_items' ),
+				'schema'       => array(
+					'description' => __( 'How many Items the Donor has given in the Current Event.', 'mhba-auction-tracker' ),
+					'type'        => 'integer',
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+				),
+			)
+		);
+	}
+
+	/**
+	 * The Donor's Item count in the Current Event.
+	 *
+	 * @param array<string, mixed> $donor The Donor as REST prepares it.
+	 */
+	public static function current_event_items( array $donor ): int {
+		$donor_id = (int) $donor['id'];
+		if ( ! isset( self::$item_counts[ $donor_id ] ) ) {
+			// A single Donor (or one saved just now): count it on its own.
+			$counts                         = MHBA_Auction_Items::current_event_counts_by_donor( array( $donor_id ) );
+			self::$item_counts[ $donor_id ] = $counts[ $donor_id ] ?? 0;
+		}
+		return self::$item_counts[ $donor_id ];
 	}
 
 	/**
@@ -80,10 +159,15 @@ class MHBA_Auction_Donors {
 	public static function reject_invalid_email( $prepared_post, $request ) {
 		$meta = $request['meta'];
 		if ( is_array( $meta ) && isset( $meta[ self::EMAIL ] ) && ! self::is_valid_email( (string) $meta[ self::EMAIL ] ) ) {
+			$message = __( 'The Donor email is not a valid email address.', 'mhba-auction-tracker' );
+			// params names the field, as core's own validation errors do, so the form shows it there.
 			return new WP_Error(
 				'rest_invalid_param',
-				__( 'The Donor email is not a valid email address.', 'mhba-auction-tracker' ),
-				array( 'status' => 400 )
+				$message,
+				array(
+					'status' => 400,
+					'params' => array( self::EMAIL => $message ),
+				)
 			);
 		}
 		return $prepared_post;

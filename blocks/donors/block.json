@@ -1,0 +1,19 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "mhba-auction-tracker/donors",
+	"title": "Auction Donors",
+	"category": "widgets",
+	"icon": "groups",
+	"description": "Search, edit and add Donors, for Auction managers. Put it on the /auction/donors/ page.",
+	"keywords": [ "auction", "donors" ],
+	"textdomain": "mhba-auction-tracker",
+	"supports": {
+		"align": [ "wide", "full" ],
+		"html": false,
+		"multiple": false,
+		"reusable": false
+	},
+	"editorScript": "file:./editor.js",
+	"style": "file:./style.css"
+}

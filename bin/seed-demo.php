@@ -6,7 +6,8 @@
  * Makes "Demo Banquet 2027" the Current Event, four Donors (one with a
  * non-ASCII name), a dozen Items saved through REST (so numbering, Packages
  * and validation all run, one of them a draft), and the Auction pages:
- * /auction/ and /auction/catalogue/ carrying the catalogue block.
+ * /auction/ and /auction/catalogue/ carrying the catalogue block, and
+ * /auction/donors/ carrying the Donors block.
  *
  * Runs only on a local or development site. Add to it when a ticket needs
  * more demo data; keep everything obviously fake.
@@ -37,16 +38,40 @@ function mhba_auction_seed_demo(): void {
 	$event_id = (int) $event['term_id'];
 	update_option( MHBA_Auction_Events::CURRENT_OPTION, $event_id );
 
-	$donors = array();
-	foreach ( array( 'Café Zoë', 'Example Apiary', 'Fake Honey Co (demo)', 'Example Woodworks' ) as $name ) {
-		$donors[] = mhba_auction_seed_find_or_create(
+	// Name => contact details (all fake: example.com, 555 numbers).
+	$donor_details = array(
+		'Café Zoë'             => array(
+			MHBA_Auction_Donors::ORGANISATION   => 'Café Zoë & Bakery',
+			MHBA_Auction_Donors::CONTACT_PERSON => 'Zoë Ærø',
+			MHBA_Auction_Donors::EMAIL          => 'zoe@example.com',
+			MHBA_Auction_Donors::PHONE          => '555-0101',
+			MHBA_Auction_Donors::ADDRESS        => "1 Example Street\nTromsø, MN 55000",
+		),
+		'Example Apiary'       => array(
+			MHBA_Auction_Donors::EMAIL => 'apiary@example.com',
+			MHBA_Auction_Donors::NOTES => 'Gives every year (demo).',
+		),
+		'Fake Honey Co (demo)' => array(),
+		'Example Woodworks'    => array( MHBA_Auction_Donors::ORGANISATION => 'Example Woodworks LLC' ),
+	);
+	$donors        = array();
+	foreach ( $donor_details as $name => $details ) {
+		$donor_id = mhba_auction_seed_find_or_create(
 			MHBA_Auction_Donors::POST_TYPE,
 			$name,
 			array(
 				'title'  => $name,
 				'status' => 'publish',
+				'meta'   => $details,
 			)
 		);
+		// A Donor from an older seed gets the details it's missing; none are overwritten.
+		foreach ( $details as $key => $value ) {
+			if ( '' === get_post_meta( $donor_id, $key, true ) ) {
+				update_post_meta( $donor_id, $key, $value );
+			}
+		}
+		$donors[] = $donor_id;
 	}
 
 	// Description, Donor (index above), estimated value, status, quantity, post status.
@@ -85,6 +110,7 @@ function mhba_auction_seed_demo(): void {
 
 	$auction = mhba_auction_seed_page( 'auction', 'Auction', 0, '' );
 	$page    = mhba_auction_seed_page( 'auction/catalogue', 'Catalogue', $auction, '<!-- wp:mhba-auction-tracker/catalogue {"align":"wide"} /-->' );
+	mhba_auction_seed_page( 'auction/donors', 'Donors', $auction, '<!-- wp:mhba-auction-tracker/donors {"align":"wide"} /-->' );
 
 	WP_CLI::success( sprintf( 'Demo data ready: %d Items in "Demo Banquet 2027". Open %s', count( $items ), get_permalink( $page ) ) );
 }
