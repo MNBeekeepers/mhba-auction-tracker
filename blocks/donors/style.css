@@ -166,7 +166,7 @@
 	color: var(--mhba-auction-ok);
 }
 
-.mhba-auction-donors__sub {
+.mhba-auction-donors__details {
 	grid-column: 1 / 3;
 	color: var(--mhba-auction-muted);
 	font-size: 0.8125rem;
