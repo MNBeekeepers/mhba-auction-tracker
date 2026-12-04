@@ -13,7 +13,7 @@
  */
 ( function ( wp ) {
 	const el = wp.element.createElement;
-	const { useState, useEffect } = wp.element;
+	const { useState, useEffect, useRef } = wp.element;
 	const __ = wp.i18n.__;
 	const _n = wp.i18n._n;
 	const sprintf = wp.i18n.sprintf;
@@ -171,7 +171,7 @@
 					{ className: 'mhba-auction-donors__items' + ( row.items ? ' has-items' : '' ) },
 					sprintf( /* translators: %d: how many Items. */ _n( '%d Item', '%d Items', row.items, 'mhba-auction-tracker' ), row.items )
 				),
-				details && el( 'span', { className: 'mhba-auction-donors__sub' }, details )
+				details && el( 'span', { className: 'mhba-auction-donors__details' }, details )
 			)
 		);
 	}
@@ -190,7 +190,7 @@
 		const [ busy, setBusy ] = useState( false );
 		const [ saved, setSaved ] = useState( false );
 
-		function setValue( key, value ) {
+		function changeField( key, value ) {
 			setValues( { ...values, [ key ]: value } );
 			setSaved( false );
 		}
@@ -231,7 +231,7 @@
 			const props = {
 				id,
 				value: values[ f.key ],
-				onChange: ( e ) => setValue( f.key, e.target.value ),
+				onChange: ( e ) => changeField( f.key, e.target.value ),
 				'aria-invalid': problem ? 'true' : undefined,
 				'aria-describedby': problem ? id + '-problem' : undefined,
 			};
@@ -296,6 +296,9 @@
 		const [ formKey, setFormKey ] = useState( 0 );
 		// Set when ?donor= named a Donor that isn't in the list (deleted, or a bad link).
 		const [ notFound, setNotFound ] = useState( false );
+		// The form on screen now, so a save that lands late can tell whether its form is still open.
+		const formOnScreen = useRef( formKey );
+		formOnScreen.current = formKey;
 
 		useEffect( () => {
 			fetchDonors().then( setRows, ( e ) =>
@@ -303,6 +306,7 @@
 			);
 			const onPop = () => {
 				setSelected( selectedFromUrl() );
+				setNotFound( false );
 				setFormKey( ( k ) => k + 1 );
 			};
 			window.addEventListener( 'popstate', onPop );
@@ -339,22 +343,24 @@
 				return;
 			}
 			setSelected( null );
+			setNotFound( false );
 			selectInUrl( null, true, false );
 		}
 
 		/**
-		 * A save came back. It may land after the user has moved on (Back, or
-		 * another Donor), so it reads where they are now from the URL rather
-		 * than from when the form was drawn, and only then turns a new Donor's
-		 * form into an edit of the saved one.
+		 * A save came back. It may land after the user has moved on (Back,
+		 * another Donor, or another "+ Add Donor" form), so only if the form
+		 * that saved is still the one on screen, and still a new Donor, does it
+		 * become an edit of the saved Donor.
 		 *
-		 * @param {Object} row The saved Donor.
+		 * @param {Object} row      The saved Donor.
+		 * @param {number} fromForm The formKey of the form that saved it.
 		 */
-		function saved( row ) {
+		function saved( row, fromForm ) {
 			setRows( ( current ) =>
 				[ ...current.filter( ( r ) => r.id !== row.id ), row ].sort( ( a, b ) => a.title.localeCompare( b.title ) )
 			);
-			if ( selectedFromUrl() === NEW ) {
+			if ( fromForm === formOnScreen.current && selectedFromUrl() === NEW ) {
 				// Now an existing Donor: further saves edit it rather than add another.
 				setSelected( row.id );
 				selectInUrl( row.id, true, openedFromList() );
@@ -418,7 +424,7 @@
 				'div',
 				{ className: 'mhba-auction-donors__detail' },
 				formOpen
-					? el( DonorForm, { key: formKey, donor, onSaved: saved, onClose: close } )
+					? el( DonorForm, { key: formKey, donor, onSaved: ( row ) => saved( row, formKey ), onClose: close } )
 					: el( 'p', { className: 'mhba-auction-donors__hint' }, __( 'Choose a Donor to edit, or add one.', 'mhba-auction-tracker' ) )
 			)
 		);
