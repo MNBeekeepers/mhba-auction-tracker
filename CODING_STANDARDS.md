@@ -25,7 +25,7 @@ Donors (`includes/class-mhba-auction-donors*.php`) and Items (`includes/class-mh
 
 ## Auction page blocks
 
-Each Auction page (ADR-0002) is one plugin block on a block-editor page under `/auction/`. `blocks/catalogue/` with `MHBA_Auction_Catalogue_Block` is the pattern.
+Each Auction page (ADR-0002) is one plugin block on a block-editor page under `/auction/`. Its class extends `MHBA_Auction_Page_Block`, which owns who sees the screen and the no-cache headers, so a new page supplies only its log-in message and its manager markup; its files live in `blocks/<AREA>/`. `blocks/donors/` with `MHBA_Auction_Donors_Block` is the pattern for a list with a form (the open record in the URL, so the back button closes the form).
 
 - **No build step.** The JavaScript is plain browser JS using the copies WordPress already loads: React as `wp.element` (`createElement`, hooks, `createRoot`), `wp.apiFetch`, `wp.i18n`, `wp.url`. No JSX, no npm packages, nothing compiled, so the release zip is still committed files only. Each script has a hand-kept `*.asset.php` listing its `wp-*` dependencies (what `@wordpress/scripts` would generate); add a dependency there when the script starts using another `wp.*` package.
 - **`block.json` holds the metadata** (name `mhba-auction-tracker/<area>`, `editorScript`, `style`, `supports`). The editor script registers only a placeholder `edit` and `save: () => null`: the block is dynamic.
