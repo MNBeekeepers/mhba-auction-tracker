@@ -13,7 +13,7 @@
  */
 ( function ( wp ) {
 	const el = wp.element.createElement;
-	const { useState, useEffect } = wp.element;
+	const { useState, useEffect, useRef } = wp.element;
 	const __ = wp.i18n.__;
 	const _n = wp.i18n._n;
 	const sprintf = wp.i18n.sprintf;
@@ -37,6 +37,8 @@
 		{ key: 'mhba_auction_notes', label: __( 'Notes', 'mhba-auction-tracker' ), type: 'textarea' },
 	];
 	const META_KEYS = FIELDS.filter( ( f ) => f.key !== 'title' ).map( ( f ) => f.key );
+
+	const NO_PROBLEMS = { fields: {}, form: '' };
 
 	const EMPTY = FIELDS.reduce( ( values, f ) => ( { ...values, [ f.key ]: '' } ), {} );
 
@@ -110,19 +112,28 @@
 	}
 
 	/**
+	 * Whether this history entry's form was opened from the list, so closing
+	 * it can step back rather than add an entry.
+	 */
+	function openedFromList() {
+		return Boolean( window.history.state && window.history.state.fromList );
+	}
+
+	/**
 	 * Puts the open Donor in the URL, so the back button and bookmarks work.
 	 *
 	 * @param {number|string|null} selected An ID, 'new', or null.
 	 * @param {boolean}            replace  Replace this history entry rather than add one.
+	 * @param {boolean}            fromList The form was opened from the list (see openedFromList).
 	 */
-	function selectInUrl( selected, replace ) {
+	function selectInUrl( selected, replace, fromList ) {
 		const url = new URL( window.location.href );
 		if ( selected === null ) {
 			url.searchParams.delete( 'donor' );
 		} else {
 			url.searchParams.set( 'donor', String( selected ) );
 		}
-		window.history[ replace ? 'replaceState' : 'pushState' ]( { donor: selected }, '', url );
+		window.history[ replace ? 'replaceState' : 'pushState' ]( { donor: selected, fromList }, '', url );
 	}
 
 	/**
@@ -147,7 +158,7 @@
 	}
 
 	function Row( { row, open, onOpen } ) {
-		const sub = [ row.mhba_auction_organisation, row.mhba_auction_contact_person, row.mhba_auction_email ].filter( Boolean ).join( ' · ' );
+		const details = [ row.mhba_auction_organisation, row.mhba_auction_contact_person, row.mhba_auction_email ].filter( Boolean ).join( ' · ' );
 		return el(
 			'li',
 			null,
@@ -160,7 +171,7 @@
 					{ className: 'mhba-auction-donors__items' + ( row.items ? ' has-items' : '' ) },
 					sprintf( /* translators: %d: how many Items. */ _n( '%d Item', '%d Items', row.items, 'mhba-auction-tracker' ), row.items )
 				),
-				sub && el( 'span', { className: 'mhba-auction-donors__sub' }, sub )
+				details && el( 'span', { className: 'mhba-auction-donors__details' }, details )
 			)
 		);
 	}
@@ -175,11 +186,11 @@
 	 */
 	function DonorForm( { donor, onSaved, onClose } ) {
 		const [ values, setValues ] = useState( donor || EMPTY );
-		const [ problems, setProblems ] = useState( { fields: {}, form: '' } );
+		const [ problems, setProblems ] = useState( NO_PROBLEMS );
 		const [ busy, setBusy ] = useState( false );
 		const [ saved, setSaved ] = useState( false );
 
-		function change( key, value ) {
+		function changeField( key, value ) {
 			setValues( { ...values, [ key ]: value } );
 			setSaved( false );
 		}
@@ -191,7 +202,7 @@
 				return;
 			}
 			setBusy( true );
-			setProblems( { fields: {}, form: '' } );
+			setProblems( NO_PROBLEMS );
 			const data = { title: values.title, meta: {} };
 			META_KEYS.forEach( ( key ) => {
 				data.meta[ key ] = values[ key ];
@@ -220,7 +231,7 @@
 			const props = {
 				id,
 				value: values[ f.key ],
-				onChange: ( e ) => change( f.key, e.target.value ),
+				onChange: ( e ) => changeField( f.key, e.target.value ),
 				'aria-invalid': problem ? 'true' : undefined,
 				'aria-describedby': problem ? id + '-problem' : undefined,
 			};
@@ -283,6 +294,11 @@
 		const [ selected, setSelected ] = useState( selectedFromUrl );
 		// A fresh form each time one is opened, but not when a new Donor gets its ID.
 		const [ formKey, setFormKey ] = useState( 0 );
+		// Set when ?donor= named a Donor that isn't in the list (deleted, or a bad link).
+		const [ notFound, setNotFound ] = useState( false );
+		// The form on screen now, so a save that lands late can tell whether its form is still open.
+		const formOnScreen = useRef( formKey );
+		formOnScreen.current = formKey;
 
 		useEffect( () => {
 			fetchDonors().then( setRows, ( e ) =>
@@ -290,18 +306,26 @@
 			);
 			const onPop = () => {
 				setSelected( selectedFromUrl() );
+				setNotFound( false );
 				setFormKey( ( k ) => k + 1 );
 			};
 			window.addEventListener( 'popstate', onPop );
 			return () => window.removeEventListener( 'popstate', onPop );
 		}, [] );
 
-		function open( next ) {
+		useEffect( () => {
+			if ( rows && typeof selected === 'number' && ! rows.some( ( r ) => r.id === selected ) ) {
+				setSelected( null );
+				selectInUrl( null, true, false );
+				setNotFound( true );
+			}
+		}, [ rows, selected ] );
+
+		function openDonor( next ) {
 			setSelected( next );
 			setFormKey( formKey + 1 );
-			selectInUrl( next, false );
-			// Remember the form was opened from the list, so closing it can go back.
-			window.history.replaceState( { donor: next, fromList: selected === null }, '', window.location.href );
+			setNotFound( false );
+			selectInUrl( next, false, selected === null );
 			// On a phone the form replaces the list, so start it at the top.
 			if ( next !== null && window.matchMedia( '(max-width: 799px)' ).matches ) {
 				window.scrollTo( 0, 0 );
@@ -314,23 +338,32 @@
 		 * opened from a link, the list replaces the form's history entry.
 		 */
 		function close() {
-			if ( window.history.state && window.history.state.fromList ) {
+			if ( openedFromList() ) {
 				window.history.back(); // popstate sets the selection.
 				return;
 			}
 			setSelected( null );
-			selectInUrl( null, true );
+			setNotFound( false );
+			selectInUrl( null, true, false );
 		}
 
-		function saved( row ) {
-			const others = rows.filter( ( r ) => r.id !== row.id );
-			setRows( [ ...others, row ].sort( ( a, b ) => a.title.localeCompare( b.title ) ) );
-			if ( selected === NEW ) {
+		/**
+		 * A save came back. It may land after the user has moved on (Back,
+		 * another Donor, or another "+ Add Donor" form), so only if the form
+		 * that saved is still the one on screen, and still a new Donor, does it
+		 * become an edit of the saved Donor.
+		 *
+		 * @param {Object} row      The saved Donor.
+		 * @param {number} fromForm The formKey of the form that saved it.
+		 */
+		function saved( row, fromForm ) {
+			setRows( ( current ) =>
+				[ ...current.filter( ( r ) => r.id !== row.id ), row ].sort( ( a, b ) => a.title.localeCompare( b.title ) )
+			);
+			if ( fromForm === formOnScreen.current && selectedFromUrl() === NEW ) {
 				// Now an existing Donor: further saves edit it rather than add another.
 				setSelected( row.id );
-				const fromList = Boolean( window.history.state && window.history.state.fromList );
-				selectInUrl( row.id, true );
-				window.history.replaceState( { donor: row.id, fromList }, '', window.location.href );
+				selectInUrl( row.id, true, openedFromList() );
 			}
 		}
 
@@ -341,15 +374,15 @@
 			return el( 'p', { className: 'mhba-auction-donors__message' }, __( 'Loading the Donors…', 'mhba-auction-tracker' ) );
 		}
 
-		const q = query.trim().toLowerCase();
-		const shown = q ? rows.filter( ( r ) => matches( r, q ) ) : rows;
+		const typed = query.trim().toLowerCase();
+		const matching = typed ? rows.filter( ( r ) => matches( r, typed ) ) : rows;
 		const donor = selected === NEW ? null : rows.find( ( r ) => r.id === selected );
 		const formOpen = selected === NEW || Boolean( donor );
 
 		let empty = null;
 		if ( ! rows.length ) {
 			empty = __( 'No Donors yet. Add the first one.', 'mhba-auction-tracker' );
-		} else if ( ! shown.length ) {
+		} else if ( ! matching.length ) {
 			empty = __( 'No Donors match.', 'mhba-auction-tracker' );
 		}
 
@@ -371,21 +404,27 @@
 						placeholder: __( 'Search Donors', 'mhba-auction-tracker' ),
 						'aria-label': __( 'Search Donors by name, organisation, Contact person or email', 'mhba-auction-tracker' ),
 					} ),
-					el( 'button', { type: 'button', className: 'mhba-auction-donors__add', onClick: () => open( NEW ) }, __( '+ Add Donor', 'mhba-auction-tracker' ) )
+					el( 'button', { type: 'button', className: 'mhba-auction-donors__add', onClick: () => openDonor( NEW ) }, __( '+ Add Donor', 'mhba-auction-tracker' ) )
 				),
+				notFound &&
+					el(
+						'p',
+						{ className: 'mhba-auction-donors__problem', role: 'alert' },
+						__( "That Donor wasn't found. It may have been deleted.", 'mhba-auction-tracker' )
+					),
 				empty
 					? el( 'p', { className: 'mhba-auction-donors__message' }, empty )
 					: el(
 						'ul',
 						{ className: 'mhba-auction-donors__list' },
-						shown.map( ( row ) => el( Row, { key: row.id, row, open: row.id === selected, onOpen: () => open( row.id ) } ) )
+						matching.map( ( row ) => el( Row, { key: row.id, row, open: row.id === selected, onOpen: () => openDonor( row.id ) } ) )
 					)
 			),
 			el(
 				'div',
 				{ className: 'mhba-auction-donors__detail' },
 				formOpen
-					? el( DonorForm, { key: formKey, donor, onSaved: saved, onClose: close } )
+					? el( DonorForm, { key: formKey, donor, onSaved: ( row ) => saved( row, formKey ), onClose: close } )
 					: el( 'p', { className: 'mhba-auction-donors__hint' }, __( 'Choose a Donor to edit, or add one.', 'mhba-auction-tracker' ) )
 			)
 		);

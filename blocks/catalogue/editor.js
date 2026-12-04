@@ -13,7 +13,7 @@
 		edit: function Edit() {
 			return el(
 				'div',
-				wp.blockEditor.useBlockProps( { className: 'mhba-auction-catalogue-placeholder' } ),
+				wp.blockEditor.useBlockProps( { className: 'mhba-auction-catalogue__placeholder' } ),
 				el( 'strong', null, __( 'Auction catalogue', 'mhba-auction-tracker' ) ),
 				el(
 					'p',
