@@ -1,6 +1,6 @@
 # MHBA Auction Tracker — Claude Code project
 
-A WordPress plugin for tracking the silent/live auction at MHBA's annual banquet (Minnesota Hobby Beekeepers Association, mnbeekeepers.com). Repo: `quilaho/mhba-auction-tracker` (private; moved from the MNBeekeepers org, whose old URLs redirect). Developed in WSL2 (Debian) at `~/mhba-auction-tracker`.
+A WordPress plugin for tracking the silent/live auction at MHBA's annual banquet (Minnesota Hobby Beekeepers Association, mnbeekeepers.com). Repo: `MNBeekeepers/mhba-auction-tracker` (public; old `quilaho/` URLs redirect). Developed in WSL2 (Debian) at `~/mhba-auction-tracker`.
 
 Q is MHBA's Vice President and runs the website. He is a data/analytics consultant, not a career WordPress developer — prefer the simplest safe approach, and explain WordPress-specific choices briefly when making them.
 
@@ -58,7 +58,7 @@ Q is new to this workflow, so coach as we go:
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues on `quilaho/mhba-auction-tracker` (via `gh`). See `docs/agents/issue-tracker.md`.
+Issues and specs live in GitHub Issues on `MNBeekeepers/mhba-auction-tracker` (via `gh`). See `docs/agents/issue-tracker.md`.
 
 When a session starts work on a GitHub issue, rename the session to `#<n> <issue title>`, without the release prefix (e.g. `#18 Every Item gets a Package of one`), before anything else.
 
