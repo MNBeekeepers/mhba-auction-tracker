@@ -111,6 +111,35 @@ class Test_MHBA_Auction_Donors_List_REST extends WP_Test_REST_TestCase {
 		);
 	}
 
+	/**
+	 * Asking for only the count, from the list or one Donor, still needs the
+	 * manage capability.
+	 *
+	 * @dataProvider readers_without_manage_capability
+	 */
+	public function test_item_count_is_hidden_from_readers_without_manage_capability( string $role, int $status ) {
+		$donor_id = $this->create_donor( 'Example Apiary' );
+		$this->create_item( $donor_id );
+		wp_set_current_user( $role ? self::factory()->user->create( array( 'role' => $role ) ) : 0 );
+
+		foreach ( array( self::ROUTE, self::ROUTE . '/' . $donor_id ) as $route ) {
+			$request = new WP_REST_Request( 'GET', $route );
+			$request->set_query_params( array( '_fields' => 'id,' . self::COUNT ) );
+			$response = rest_get_server()->dispatch( $request );
+
+			$this->assertErrorResponse( 'rest_forbidden_context', $response, $status );
+			$this->assertStringNotContainsString( self::COUNT, wp_json_encode( $response->get_data() ) );
+		}
+	}
+
+	public static function readers_without_manage_capability(): array {
+		return array(
+			'logged out'        => array( '', 401 ),
+			'Auction volunteer' => array( MHBA_Auction_Roles::VOLUNTEER, 403 ),
+			'editor'            => array( 'editor', 403 ),
+		);
+	}
+
 	public function test_with_no_current_event_every_donor_shows_none() {
 		$donor_id = $this->create_donor( 'Example Apiary' );
 		$this->create_item( $donor_id );
