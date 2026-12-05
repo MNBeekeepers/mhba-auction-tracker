@@ -45,8 +45,8 @@ We build with Matt Pocock's skills (the `mattpocock-skills` plugin), following i
 
 1. **Spec**: `docs/PRD.md`, sharpened with `/grill-with-docs` (which also maintains `GLOSSARY.md` and `docs/adr/`). One PRD for the whole product, organised by release; the release issue (e.g. #1 for R1) is the parent.
 2. **Tickets**: `/to-tickets` breaks a release into **tracer-bullet** tickets — each a thin end-to-end slice, demoable on its own, sized to fit one fresh context window — published as sub-issues with native blocked-by links.
-3. **Build**: `/implement #N` in a fresh session on a `feat/<N>-<slug>` branch. It drives `/tdd` (red-green-refactor, one behaviour at a time, small commits) at the agreed seam, then `/code-review` against `main` with the ticket as the spec.
-4. **Ship**: PR (body shaped by the `pr` skill), merge, pick the next ticket on the **frontier** (all blockers closed).
+3. **Build**: `/implement #N` in a fresh session on a `feat/<N>-<slug>` branch. It drives `/tdd` (red-green-refactor, one behaviour at a time, small commits) at the agreed seam, then `/mattpocock-skills:code-review` against `main` with the ticket as the spec. Always Matt's skill (Standards + Spec reviews), never the built-in `/code-review`.
+4. **Ship**: PR with its body written by `/mattpocock-skills:pr` (Matt's skill, never another `pr` skill), merge, pick the next ticket on the **frontier** (all blockers closed).
 5. **Improve**: `/retro` after a session that went badly. `/ask-matt` when unsure which skill fits.
 
 Q is new to this workflow, so coach as we go:
