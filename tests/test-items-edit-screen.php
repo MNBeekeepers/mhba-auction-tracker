@@ -143,11 +143,39 @@ class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'saved: Event.', $notice );
 	}
 
+	public function test_an_item_saved_with_no_donor_gets_the_anonymous_donor() {
+		$this->submit_edit_form( array( MHBA_Auction_Items::DONOR => '' ) + $this->valid_fields() );
+		$this->submit_edit_form( array( MHBA_Auction_Items::DONOR => '' ) + $this->valid_fields() );
+
+		$this->assertSame( (string) MHBA_Auction_Donors::anonymous()->ID, $this->meta( MHBA_Auction_Items::DONOR ) );
+		$this->assertStringNotContainsString( MHBA_Auction_Items_Admin::INVALID_ARG, apply_filters( 'redirect_post_location', 'post.php' ) );
+	}
+
+	public function test_a_trashed_donor_is_not_saved_and_is_flagged() {
+		$this->submit_edit_form( $this->valid_fields() );
+		$trashed = self::factory()->post->create(
+			array(
+				'post_type'   => MHBA_Auction_Donors::POST_TYPE,
+				'post_status' => 'trash',
+			)
+		);
+
+		$this->submit_edit_form( array( MHBA_Auction_Items::DONOR => (string) $trashed ) + $this->valid_fields() );
+
+		$this->assertSame( (string) $this->donor_id, $this->meta( MHBA_Auction_Items::DONOR ) );
+		$this->assertStringContainsString( MHBA_Auction_Items_Admin::INVALID_ARG . '=' . MHBA_Auction_Items::DONOR, apply_filters( 'redirect_post_location', 'post.php' ) );
+	}
+
+	public function test_the_empty_donor_choice_reads_anonymous() {
+		$this->assertStringContainsString( '<option value="">— Anonymous —</option>', $this->details_box() );
+	}
+
 	public function test_nothing_is_saved_without_the_nonce() {
 		$this->submit_edit_form( $this->valid_fields(), false );
 
 		$this->assertSame( '', $this->meta( MHBA_Auction_Items::LOCATION ) );
-		$this->assertSame( '0', $this->meta( MHBA_Auction_Items::DONOR ) );
+		// The Item itself is saved, with no Donor from the form: it gets the Anonymous Donor.
+		$this->assertSame( (string) MHBA_Auction_Donors::anonymous()->ID, $this->meta( MHBA_Auction_Items::DONOR ) );
 	}
 
 	public function test_a_hand_typed_number_is_ignored() {

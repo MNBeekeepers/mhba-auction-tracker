@@ -54,6 +54,9 @@ class MHBA_Auction_Item_Intake {
 	private static function invalid_detail( string $key, $value ): ?string {
 		switch ( $key ) {
 			case MHBA_Auction_Items::DONOR:
+				if ( in_array( $value, array( null, '', 0, '0' ), true ) ) {
+					return null; // No Donor: the Item gets the Anonymous Donor once saved.
+				}
 				$donor = is_numeric( $value ) ? get_post( (int) $value ) : null;
 				return $donor && MHBA_Auction_Donors::POST_TYPE === $donor->post_type && 'trash' !== $donor->post_status
 					? null

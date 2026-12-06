@@ -182,6 +182,7 @@ class MHBA_Auction_Items {
 		}
 		self::keep_one_event( (int) $post_id );
 		self::put_in_current_event_if_none( (int) $post_id );
+		self::give_anonymous_donor_if_none( (int) $post_id );
 		self::number_in_its_event( (int) $post_id );
 		MHBA_Auction_Packages::hold( (int) $post_id, $post_before instanceof WP_Post ? $post_before->post_title : null );
 	}
@@ -220,6 +221,16 @@ class MHBA_Auction_Items {
 		$current = MHBA_Auction_Events::current();
 		if ( $current ) {
 			wp_set_object_terms( $item_id, $current->term_id, MHBA_Auction_Events::TAXONOMY );
+		}
+	}
+
+	/**
+	 * An Item saved without a Donor gets the Anonymous Donor. Item intake
+	 * has already refused a Donor that isn't one, so 0 here means none was given.
+	 */
+	private static function give_anonymous_donor_if_none( int $item_id ): void {
+		if ( ! (int) get_post_meta( $item_id, self::DONOR, true ) ) {
+			update_post_meta( $item_id, self::DONOR, MHBA_Auction_Donors::anonymous()->ID );
 		}
 	}
 
@@ -318,9 +329,6 @@ class MHBA_Auction_Items {
 	public static function reject_invalid_request( $prepared_post, $request ) {
 		$item_id = (int) ( $prepared_post->ID ?? 0 );
 		$details = is_array( $request['meta'] ) ? $request['meta'] : array();
-		if ( ! $item_id && ! array_key_exists( self::DONOR, $details ) ) {
-			$details[ self::DONOR ] = 0;
-		}
 		if ( null !== $request[ MHBA_Auction_Events::TAXONOMY ] ) {
 			$details[ MHBA_Auction_Events::TAXONOMY ] = $request[ MHBA_Auction_Events::TAXONOMY ];
 		}

@@ -20,6 +20,9 @@ class MHBA_Auction_Donors {
 	const ADDRESS        = 'mhba_auction_address';
 	const NOTES          = 'mhba_auction_notes';
 
+	/** Option holding the Anonymous Donor's ID (see anonymous). */
+	const ANONYMOUS_OPTION = 'mhba_auction_anonymous_donor';
+
 	/** Query flag: count the listed Donors' Items (see count_items). */
 	const WITH_ITEM_COUNTS = 'mhba_auction_with_item_counts';
 
@@ -29,6 +32,28 @@ class MHBA_Auction_Donors {
 	 * @var array<int, int>
 	 */
 	private static array $item_counts = array();
+
+	/**
+	 * The Anonymous Donor, which an Item saved with no Donor gets. It's an
+	 * ordinary Donor named "Anonymous", remembered by ID; it's made the first
+	 * time it's needed, and made afresh if it was deleted or trashed.
+	 */
+	public static function anonymous(): WP_Post {
+		$id    = (int) get_option( self::ANONYMOUS_OPTION, 0 );
+		$donor = $id ? get_post( $id ) : null;
+		if ( $donor && 'trash' !== $donor->post_status ) {
+			return $donor;
+		}
+		$id = wp_insert_post(
+			array(
+				'post_type'   => self::POST_TYPE,
+				'post_title'  => __( 'Anonymous', 'mhba-auction-tracker' ),
+				'post_status' => 'publish',
+			)
+		);
+		update_option( self::ANONYMOUS_OPTION, $id );
+		return get_post( $id );
+	}
 
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );

@@ -128,7 +128,8 @@ class MHBA_Auction_Items_Admin {
 			)
 		);
 		echo '<select id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '">';
-		echo '<option value="">' . esc_html__( '— Choose a Donor —', 'mhba-auction-tracker' ) . '</option>';
+		// No Donor is allowed: the Item gets the Anonymous Donor once saved.
+		echo '<option value="">' . esc_html__( '— Anonymous —', 'mhba-auction-tracker' ) . '</option>';
 		foreach ( $donors as $donor ) {
 			echo '<option value="' . esc_attr( (string) $donor->ID ) . '"' . selected( (int) $value( $key ), $donor->ID, false ) . '>' . esc_html( $donor->post_title ) . '</option>';
 		}

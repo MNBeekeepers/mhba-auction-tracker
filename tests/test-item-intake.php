@@ -80,6 +80,34 @@ class Test_MHBA_Auction_Item_Intake extends WP_UnitTestCase {
 		$this->assertSame( array(), $problems );
 	}
 
+	/**
+	 * @return array<string, array{0: mixed}>
+	 */
+	public function no_donor(): array {
+		return array(
+			'0'       => array( 0 ),
+			"'0'"     => array( '0' ),
+			'empty'   => array( '' ),
+			'nothing' => array( null ),
+		);
+	}
+
+	/**
+	 * No Donor isn't a problem: the Item gets the Anonymous Donor once saved.
+	 *
+	 * @dataProvider no_donor
+	 * @param mixed $donor
+	 */
+	public function test_no_donor_is_not_a_problem( $donor ) {
+		$this->assertSame( array(), MHBA_Auction_Item_Intake::problems( array( MHBA_Auction_Items::DONOR => $donor ) ) );
+	}
+
+	public function test_a_trashed_donor_is_a_problem() {
+		wp_trash_post( $this->donor_id );
+
+		$this->assertSame( array( MHBA_Auction_Items::DONOR ), array_keys( MHBA_Auction_Item_Intake::problems( array( MHBA_Auction_Items::DONOR => $this->donor_id ) ) ) );
+	}
+
 	public function test_every_problem_is_returned_at_once() {
 		$problems = MHBA_Auction_Item_Intake::problems(
 			array(
