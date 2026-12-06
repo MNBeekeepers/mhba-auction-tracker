@@ -37,6 +37,16 @@ class Test_MHBA_Auction_Anonymous_Donor extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_a_remembered_id_that_is_not_a_donor_is_not_used() {
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		update_option( MHBA_Auction_Donors::ANONYMOUS_OPTION, $page );
+
+		$donor = MHBA_Auction_Donors::anonymous();
+
+		$this->assertSame( MHBA_Auction_Donors::POST_TYPE, $donor->post_type );
+		$this->assertSame( 'Anonymous', $donor->post_title );
+	}
+
 	/**
 	 * @return array<string, array{0: callable(int): mixed}>
 	 */

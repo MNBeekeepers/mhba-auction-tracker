@@ -229,8 +229,9 @@ class MHBA_Auction_Items {
 	 * has already refused a Donor that isn't one, so 0 here means none was given.
 	 */
 	private static function give_anonymous_donor_if_none( int $item_id ): void {
-		if ( ! (int) get_post_meta( $item_id, self::DONOR, true ) ) {
-			update_post_meta( $item_id, self::DONOR, MHBA_Auction_Donors::anonymous()->ID );
+		$anonymous = (int) get_post_meta( $item_id, self::DONOR, true ) ? null : MHBA_Auction_Donors::anonymous();
+		if ( $anonymous ) {
+			update_post_meta( $item_id, self::DONOR, $anonymous->ID );
 		}
 	}
 

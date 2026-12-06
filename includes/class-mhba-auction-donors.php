@@ -36,12 +36,13 @@ class MHBA_Auction_Donors {
 	/**
 	 * The Anonymous Donor, which an Item saved with no Donor gets. It's an
 	 * ordinary Donor named "Anonymous", remembered by ID; it's made the first
-	 * time it's needed, and made afresh if it was deleted or trashed.
+	 * time it's needed, and made afresh if it was deleted or trashed. Null
+	 * only if it couldn't be made.
 	 */
-	public static function anonymous(): WP_Post {
+	public static function anonymous(): ?WP_Post {
 		$id    = (int) get_option( self::ANONYMOUS_OPTION, 0 );
 		$donor = $id ? get_post( $id ) : null;
-		if ( $donor && 'trash' !== $donor->post_status ) {
+		if ( $donor && self::POST_TYPE === $donor->post_type && 'trash' !== $donor->post_status ) {
 			return $donor;
 		}
 		$id = wp_insert_post(
@@ -51,6 +52,9 @@ class MHBA_Auction_Donors {
 				'post_status' => 'publish',
 			)
 		);
+		if ( ! $id ) {
+			return null;
+		}
 		update_option( self::ANONYMOUS_OPTION, $id );
 		return get_post( $id );
 	}
