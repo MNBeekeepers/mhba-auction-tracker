@@ -43,11 +43,11 @@ The number the system gives an Item, the next one within its Event. Numbers rest
 _Avoid_: Lot number, item ID
 
 **Anonymous Donor**:
-The one Donor, named "Anonymous", that an Item gets when it's saved with no Donor. It's made the first time it's needed, and made afresh if it was deleted. Thank-you tracking (R4) leaves it out: there's nobody to thank.
+The one Donor, named "Anonymous", that an Item gets when it's saved with no Donor. It's made the first time it's needed, and made afresh if it was deleted or trashed. Otherwise it's an ordinary Donor in the list. A Donor that was chosen but no longer exists (trashed, say) is refused, not made Anonymous. Thank-you tracking (R4) leaves it out: there's nobody to thank.
 _Avoid_: Unknown donor, no donor
 
 **Item intake**:
-The rules an Item must pass to be added or changed, whichever way it arrives (edit screen, REST, CSV import, Claude). Every Item has a Donor (the Anonymous Donor if none is given), is in at most one Event, and never has a typed Item number; the Intake lock will be one of these rules.
+The rules an Item must pass to be added or changed, whichever way it arrives (edit screen, REST, CSV import, Claude). Every Item has a Donor (the Anonymous Donor if none is given), is in at most one Event (one that exists; the Current Event if none is given), never has a typed Item number, and joins only a Package in its own Event. Intake reports every problem at once. The Intake lock will be one of these rules.
 _Avoid_: Item validation, item import (import is one way in)
 
 **Donor contact**:

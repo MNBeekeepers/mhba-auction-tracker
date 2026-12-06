@@ -16,7 +16,8 @@ Donors (`includes/class-mhba-auction-donors*.php`) and Items (`includes/class-mh
 
 ## Saving and validation
 
-- **One rule per field, shared by REST and the edit screen.** The domain class owns it (e.g. `MHBA_Auction_Items::invalid_detail`); the admin class calls it rather than restating it.
+- **Item rules live in Item intake; every write path calls it.** `MHBA_Auction_Item_Intake::problems()` checks a whole Item (each detail's rule, the Event, no typed number, the Package) and returns every problem keyed by field. REST, the edit screen and any later way in (CSV import, Claude) hand it the submitted details, show its problems their own way and do their own writes. They never restate a rule. A new Item rule goes into Item intake, not into a route.
+- **Defaults are filled in after the save, not refused.** No Event means the Current Event and no Donor means the Anonymous Donor, both set in `MHBA_Auction_Items::after_save`. That way every route gets them, including code that calls `wp_insert_post`.
 - **REST validates in `rest_pre_insert_{post_type}`.** Core's posts controller saves the post *before* its meta and validates meta only then, so a meta error found later leaves a half-saved record. Refuse the whole request there with a 400 `rest_invalid_param`.
 - **The edit screen keeps the old value.** An invalid field isn't saved, the rest are, and a redirect flag drives an admin notice naming what wasn't saved.
 - **Post-save logic hooks `wp_after_insert_post`.** It fires once terms and meta are saved, on REST and the edit screen alike; `save_post` fires before REST has set them. `save_post_{type}` is right only for reading the submitted form (nonce + `edit_post` check first).
@@ -56,6 +57,7 @@ Core stores term names HTML-escaped (`&` as `&amp;`). An Event name sent out as 
 ## Tests
 
 - **Seams:** REST routes (`WP_Test_REST_TestCase`, dispatching requests), the edit screen (`edit_post()` with a faked `$_POST`), and list hooks (`manage_*` filters, `restrict_manage_posts`, `wp_edit_posts_query`). Tests assert what a manager sees or what the API returns, not private methods.
+- **Item intake is a seam.** The Item rules are tested through `MHBA_Auction_Item_Intake::problems()` (`tests/test-item-intake.php`). Route tests cover only what the route adds, such as how it shows problems (REST's 400 with `data.params`, the edit-screen notice).
 - **Re-register in `set_up`.** The WordPress test library unregisters meta keys after each test, so tests call the domain class's `register()`.
 - **A fix lands with a test that goes red without it.** Check it with `npm run test:mutate -- <file> '<sed expression>' --filter <test>`, which runs the tests green, applies the break, checks they go red, and always restores the file.
 - **Fixtures are obviously fake** (example.com, "Example Apiary").
