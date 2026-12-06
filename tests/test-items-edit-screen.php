@@ -129,6 +129,20 @@ class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 		$this->assertStringContainsString( MHBA_Auction_Items_Admin::INVALID_ARG . '=', $redirect );
 	}
 
+	public function test_an_event_that_does_not_exist_is_not_saved_and_is_named_in_the_notice() {
+		$this->submit_edit_form( $this->valid_fields() + array( MHBA_Auction_Items_Admin::EVENT_FIELD => '999999' ) );
+
+		$this->assertSame( $this->current_event, MHBA_Auction_Items::event_id( $this->item_id ) );
+		$_GET[ MHBA_Auction_Items_Admin::INVALID_ARG ] = wp_parse_args( wp_parse_url( apply_filters( 'redirect_post_location', 'post.php' ), PHP_URL_QUERY ) )[ MHBA_Auction_Items_Admin::INVALID_ARG ];
+		set_current_screen( 'edit-' . MHBA_Auction_Items::POST_TYPE );
+		ob_start();
+		MHBA_Auction_Items_Admin::invalid_details_notice();
+		$notice = (string) ob_get_clean();
+		unset( $_GET[ MHBA_Auction_Items_Admin::INVALID_ARG ] );
+
+		$this->assertStringContainsString( 'saved: Event.', $notice );
+	}
+
 	public function test_nothing_is_saved_without_the_nonce() {
 		$this->submit_edit_form( $this->valid_fields(), false );
 

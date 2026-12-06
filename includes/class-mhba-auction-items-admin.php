@@ -219,34 +219,36 @@ class MHBA_Auction_Items_Admin {
 			return;
 		}
 
-		self::$invalid = array();
-		foreach ( MHBA_Auction_Items::fields() as $key => $field ) {
-			if ( ! isset( $_POST[ $key ] ) ) {
-				continue;
+		$fields  = MHBA_Auction_Items::fields();
+		$event   = MHBA_Auction_Events::TAXONOMY;
+		$package = MHBA_Auction_Items::PACKAGE;
+		$details = array();
+		foreach ( array_keys( $fields ) as $key ) {
+			if ( isset( $_POST[ $key ] ) ) {
+				$details[ $key ] = trim( (string) wp_unslash( $_POST[ $key ] ) ); // Checked by Item intake, then sanitised by the field's own sanitiser.
 			}
-			$raw = trim( (string) wp_unslash( $_POST[ $key ] ) ); // Validated, then sanitised by the field's own sanitiser.
-			if ( null !== MHBA_Auction_Items::invalid_detail( $key, $raw ) ) {
-				self::$invalid[] = $key;
-				continue;
-			}
-			update_post_meta( $post_id, $key, call_user_func( $field['sanitize'], $raw ) );
 		}
-
-		// Empty means the Current Event, which MHBA_Auction_Items sets once the save is done.
+		// Empty means the Current Event (set once the save is done), or the Event the Item is already in.
 		$event_id = isset( $_POST[ self::EVENT_FIELD ] ) ? absint( $_POST[ self::EVENT_FIELD ] ) : 0;
-		$chosen   = MHBA_Auction_Events::is_event( $event_id );
-		if ( $chosen ) {
-			wp_set_object_terms( $post_id, $event_id, MHBA_Auction_Events::TAXONOMY );
+		if ( $event_id ) {
+			$details[ $event ] = $event_id;
+		}
+		if ( isset( $_POST[ $package ] ) ) {
+			$details[ $package ] = trim( (string) wp_unslash( $_POST[ $package ] ) ); // Checked by Item intake, then absint.
 		}
 
-		$key = MHBA_Auction_Items::PACKAGE;
-		if ( isset( $_POST[ $key ] ) ) {
-			$package = trim( (string) wp_unslash( $_POST[ $key ] ) ); // Validated, then absint.
-			if ( null === MHBA_Auction_Packages::invalid_move( (int) $post_id, $package, MHBA_Auction_Items::event_after_save( (int) $post_id, $chosen ? array( $event_id ) : null ) ) ) {
-				update_post_meta( $post_id, $key, absint( $package ) );
-			} else {
-				self::$invalid[] = $key;
-			}
+		$problems      = MHBA_Auction_Item_Intake::problems( $details, (int) $post_id );
+		self::$invalid = array_keys( $problems );
+		$details       = array_diff_key( $details, $problems );
+
+		foreach ( array_intersect_key( $details, $fields ) as $key => $raw ) {
+			update_post_meta( $post_id, $key, call_user_func( $fields[ $key ]['sanitize'], $raw ) );
+		}
+		if ( isset( $details[ $event ] ) ) {
+			wp_set_object_terms( $post_id, $event_id, $event );
+		}
+		if ( isset( $details[ $package ] ) ) {
+			update_post_meta( $post_id, $package, absint( $details[ $package ] ) );
 		}
 
 		if ( self::$invalid ) {
@@ -266,10 +268,11 @@ class MHBA_Auction_Items_Admin {
 			return;
 		}
 		// Only known field keys are used, and only their labels are printed.
-		$fields                                = MHBA_Auction_Items::fields();
-		$fields[ MHBA_Auction_Items::PACKAGE ] = array( 'label' => __( 'Package', 'mhba-auction-tracker' ) );
-		$keys                                  = explode( ',', $flag );
-		$labels                                = array();
+		$fields                                  = MHBA_Auction_Items::fields();
+		$fields[ MHBA_Auction_Items::PACKAGE ]   = array( 'label' => __( 'Package', 'mhba-auction-tracker' ) );
+		$fields[ MHBA_Auction_Events::TAXONOMY ] = array( 'label' => __( 'Event', 'mhba-auction-tracker' ) );
+		$keys                                    = explode( ',', $flag );
+		$labels                                  = array();
 		foreach ( $keys as $key ) {
 			if ( isset( $fields[ $key ] ) ) {
 				$labels[] = $fields[ $key ]['label'];
