@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Refuses a commit on main, or one that stages a secret or a workflow actionlint rejects.
+# Hooks can be skipped, so CI's gate job runs gitleaks and actionlint too.
+set -euo pipefail
+
+if [ "$(git symbolic-ref --short -q HEAD || true)" = main ]; then
+	echo "pre-commit: this is main. Commit on a branch instead (WORKFLOW.md, Git)." >&2
+	exit 1
+fi
+
+for tool in gitleaks actionlint; do
+	if ! command -v "$tool" >/dev/null; then
+		echo "pre-commit: $tool isn't installed. Run: bash bin/install-$tool.sh" >&2
+		exit 1
+	fi
+done
+
+if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose; then
+	echo "pre-commit: a secret is staged (above). Remove it, or if it's a false positive, add its" >&2
+	echo "fingerprint to .gitleaksignore." >&2
+	exit 1
+fi
+
+if grep -q '^\.github/workflows/' < <(git diff --cached --name-only --diff-filter=ACMR); then
+	actionlint
+fi

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Refuses a push that updates or deletes main on the remote, whatever the local ref.
+set -euo pipefail
+
+# git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
+while read -r _ _ remote_ref _; do
+	if [ "$remote_ref" = refs/heads/main ]; then
+		echo "pre-push: this push changes main. Push a branch and open a PR instead (WORKFLOW.md, Git)." >&2
+		exit 1
+	fi
+done
