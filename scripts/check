@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The repo's check: shell scripts lint (shellcheck), then PHP and JS lint (npm run lint), then the
-# PHPUnit suite (npm run test), on this folder's wp-env, started if it isn't running. Runs every
-# part even when one fails, so one run shows every problem.
+# The repo's check: shell scripts lint (shellcheck), CHANGELOG.md headings, then PHP and JS lint
+# (npm run lint), then the PHPUnit suite (npm run test), on this folder's wp-env, started if it
+# isn't running. Runs every part even when one fails, so one run shows every problem.
 #   bash scripts/check    (or npm run check)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -27,6 +27,7 @@ npm run composer -- install --no-interaction --no-progress --quiet
 
 fail=0
 bash bin/lint-shell.sh || fail=1
+bash bin/lint-changelog.sh || fail=1
 npm run lint || fail=1
 npm run test || fail=1
 
