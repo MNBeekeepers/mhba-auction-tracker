@@ -25,3 +25,7 @@ Thumbs.db
 # Local scratch
 .scratch/
 .phpunit.result.cache
+
+# Claude Code: session worktrees and personal settings
+.claude/worktrees/
+.claude/settings.local.json

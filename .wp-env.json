@@ -2,7 +2,12 @@
 	"$schema": "https://schemas.wp.org/trunk/wp-env.json",
 	"core": "WordPress/WordPress#7.0",
 	"phpVersion": "8.4",
-	"plugins": [ "." ],
+	"mappings": {
+		"wp-content/plugins/mhba-auction-tracker": "."
+	},
+	"lifecycleScripts": {
+		"afterStart": "npx wp-env run cli wp plugin activate mhba-auction-tracker"
+	},
 	"config": {
 		"WP_DEBUG": true,
 		"WP_DEBUG_LOG": true,

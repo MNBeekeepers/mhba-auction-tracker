@@ -1,38 +1,56 @@
-# Lint and test every pull request and every push to main, with the same
-# npm scripts used locally (wp-env: WordPress 7.0 / PHP 8.4 in Docker).
+# Built from dev-workflow's CI template: the fixed part is the template's, unchanged.
+# The gate job runs scripts/check: lint and the PHPUnit suite on wp-env (WordPress 7.0 / PHP 8.4
+# in Docker). The repo is public, so no job is skipped.
 name: CI
 
+permissions:
+  contents: read
+
+# BEGIN fixed part
 on:
   pull_request:
+    branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  lint-and-test:
+  gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
         with:
-          node-version: 20
-          cache: npm
+          fetch-depth: 0
 
-      - run: npm ci
+      - name: Install gitleaks and actionlint
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          mkdir -p "$HOME/.local/bin"
+          gl="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$tmp/$gl" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$gl"
+          echo "$GITLEAKS_SHA256  $tmp/$gl" | sha256sum -c --quiet -
+          tar -xzf "$tmp/$gl" -C "$HOME/.local/bin" gitleaks
+          al="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$tmp/$al" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$al"
+          echo "$ACTIONLINT_SHA256  $tmp/$al" | sha256sum -c --quiet -
+          tar -xzf "$tmp/$al" -C "$HOME/.local/bin" actionlint
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Start WordPress (wp-env)
-        run: npm run env:start
+      - name: Scan this branch's history for secrets
+        run: gitleaks git . --log-opts HEAD --redact --no-banner
 
-      - name: Install PHP dev dependencies
-        run: npm run composer -- install --no-interaction --no-progress
+      - run: actionlint
 
-      - name: Lint (WordPress Coding Standards)
-        run: npm run lint
-
-      - name: Test (PHPUnit)
-        run: npm run test
+      - run: bash scripts/check
+# END fixed part

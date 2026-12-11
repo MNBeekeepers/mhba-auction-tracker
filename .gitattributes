@@ -2,6 +2,7 @@
 /.*               export-ignore
 /bin              export-ignore
 /docs             export-ignore
+/scripts          export-ignore
 /tests            export-ignore
 /CLAUDE.md        export-ignore
 /CODING_STANDARDS.md export-ignore

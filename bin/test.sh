@@ -12,16 +12,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -q -- 'mhba-auction-tracker-.*-tests-cli-'; then
-	echo "Starting wp-env…" >&2
-	log=$(mktemp)
-	if ! npx wp-env start >"$log" 2>&1; then
-		cat "$log" >&2
-		rm -f "$log"
-		exit 1
-	fi
-	rm -f "$log"
-fi
+bin/env-up.sh
 
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT

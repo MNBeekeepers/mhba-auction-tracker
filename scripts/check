@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# The repo's check: shell scripts lint (shellcheck), then PHP and JS lint (npm run lint), then the
+# PHPUnit suite (npm run test), on this folder's wp-env, started if it isn't running. Runs every
+# part even when one fails, so one run shows every problem.
+#   bash scripts/check    (or npm run check)
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+# Under CI, which starts with no shellcheck, install it first. The rest it sets up wherever it runs.
+if [ -n "${CI:-}" ]; then
+	bash bin/install-shellcheck.sh
+	export PATH="$HOME/.local/bin:$PATH"
+fi
+if ! command -v shellcheck >/dev/null; then
+	echo "check: shellcheck isn't installed. Run: bash bin/install-shellcheck.sh" >&2
+	exit 1
+fi
+# @wordpress/env needs Node 22.13 or later (its package.json engines).
+if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 13) ? 0 : 1)'; then
+	echo "check: wp-env needs Node 22.13 or later; this is $(node --version)." >&2
+	exit 1
+fi
+[ -d node_modules ] || npm ci
+bin/env-up.sh
+# Quick when vendor/ is current, and catches a composer.json change.
+npm run composer -- install --no-interaction --no-progress --quiet
+
+fail=0
+bash bin/lint-shell.sh || fail=1
+npm run lint || fail=1
+npm run test || fail=1
+
+if [ "$fail" -ne 0 ]; then
+	echo "check: failed (above)." >&2
+	exit 1
+fi
+echo "check: passed."
