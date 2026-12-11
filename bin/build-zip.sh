@@ -19,6 +19,6 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 
 mkdir -p build
-out="build/mhba-auction-tracker-${version}.zip"
+out="build/mhba-auction-tracker-v${version}.zip"
 git archive --format=zip --prefix=mhba-auction-tracker/ -o "$out" HEAD
 echo "Built $out"
