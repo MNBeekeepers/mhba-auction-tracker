@@ -18,13 +18,13 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
   - `npm run test` — the PHPUnit suite (`tests/test-*.php`, WordPress's own test library) in the tests container. Starts wp-env if needed and prints only PHPUnit's output, so read it whole. Pass PHPUnit args after `--`, e.g. `npm run test -- --filter current_event`; a filter that matches nothing fails
   - `npm run test:mutate -- <file> '<sed expr>' --filter <test>` — prove a test can go red (see `bin/mutate.sh`)
   - `npm run lint` — WordPress Coding Standards (`phpcs.xml.dist`); `npm run lint:fix` fixes what it can
-  - `npm run check` — the repo's check: lint, then test (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml))
+  - `npm run check` — the repo's check, [`scripts/check`](scripts/check): shellcheck, lint, then test
   - `npm run composer -- install` — install the PHPUnit and PHPCS dev dependencies into `vendor/` (once, or after `composer.json` changes)
   - `npm run build:zip` — release zip in `build/`, built from committed files only (see `.gitattributes`)
   - `npm run browse -- <path> [--width=360] [--user=<login>] [--steps=<demo.cjs>]` — open a local page in headless Chrome, logged in, and list console errors, failed requests and sideways scroll; `--steps` clicks through a demo (see `bin/browse.cjs`). Use it to check a screen and before handing Q a demo
 - **Core drops `tax_input` without a user who can assign terms**, so an Item saved with an Event silently lands in the Current Event. Saving with terms needs a logged-in manager: `--user=admin` in WP-CLI, `wp_set_current_user()` in a test's `set_up`.
 - **In a new Worktree:** `npm ci`, `npm run env:start` (about 5 minutes the first time), then `npm run composer -- install`. Each folder gets its own wp-env on the same ports, so stop the one running in another folder first (`npm run env:stop` there). The plugin is mounted at `wp-content/plugins/mhba-auction-tracker` whatever the folder is called.
-- Git hooks live in `.githooks/`; `npm install` turns them on (`git config core.hooksPath .githooks`). They need gitleaks and actionlint: `bash bin/install-gitleaks.sh` and `bash bin/install-actionlint.sh`.
+- Git hooks live in `.githooks/`; `npm install` turns them on (`git config core.hooksPath .githooks`). They need gitleaks, actionlint and shellcheck: `bash bin/install-gitleaks.sh`, `bash bin/install-actionlint.sh` and `bash bin/install-shellcheck.sh`.
 - If Windows Chrome can't load localhost:8888 but `curl` from WSL can, WSL's localhost forwarding has dropped (an open tab then looks like dead buttons): Q runs `wsl --shutdown` in PowerShell, then `npm run env:start`.
 - WordPress core source (to check core behaviour): `~/.wp-env/wp-env-mhba-auction-tracker-*/WordPress/`, readable with Grep/Read from WSL.
 - The repo root is the plugin directory (`mhba-auction-tracker/`); main file `mhba-auction-tracker.php`.

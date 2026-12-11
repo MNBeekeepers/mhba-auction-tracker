@@ -1,7 +1,12 @@
-# The gate (secrets and workflow lint), then the repo's check (npm run check) on wp-env:
-# WordPress 7.0 / PHP 8.4 in Docker. The repo is public, so no job is skipped.
+# Built from dev-workflow's CI template: the fixed part is the template's, unchanged.
+# The gate job runs scripts/check: lint and the PHPUnit suite on wp-env (WordPress 7.0 / PHP 8.4
+# in Docker). The repo is public, so no job is skipped.
 name: CI
 
+permissions:
+  contents: read
+
+# BEGIN fixed part
 on:
   pull_request:
     branches: [main]
@@ -13,60 +18,39 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-
 jobs:
   gate:
-    # The pre-commit hook's checks, which a commit can skip. gitleaks scans this branch's whole
-    # history: HEAD, not every ref, so another branch's leak can't fail this one.
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Install gitleaks and actionlint
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
         run: |
-          bash bin/install-gitleaks.sh
-          bash bin/install-actionlint.sh
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          mkdir -p "$HOME/.local/bin"
+          gl="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$tmp/$gl" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$gl"
+          echo "$GITLEAKS_SHA256  $tmp/$gl" | sha256sum -c --quiet -
+          tar -xzf "$tmp/$gl" -C "$HOME/.local/bin" gitleaks
+          al="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$tmp/$al" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$al"
+          echo "$ACTIONLINT_SHA256  $tmp/$al" | sha256sum -c --quiet -
+          tar -xzf "$tmp/$al" -C "$HOME/.local/bin" actionlint
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Scan for secrets
-        run: gitleaks git . --log-opts=HEAD --redact --no-banner --verbose
+      - name: Scan this branch's history for secrets
+        run: gitleaks git . --log-opts HEAD --redact --no-banner
 
-      - name: Lint workflows
-        run: actionlint
+      - run: actionlint
 
-  lint-and-test:
-    # Runs even when the gate fails, so one push shows every problem. main's ruleset requires
-    # this job alone, so its last step fails it when the gate failed.
-    needs: gate
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
-      - name: Start WordPress (wp-env)
-        run: npm run env:start
-
-      - name: Install PHP dev dependencies
-        run: npm run composer -- install --no-interaction --no-progress
-
-      - name: Check (lint, then test)
-        run: npm run check
-
-      - name: Fail when the gate failed
-        if: needs.gate.result != 'success'
-        run: |
-          echo "The gate job failed (secrets or workflow lint): see its log." >&2
-          exit 1
+      - run: bash scripts/check
+# END fixed part

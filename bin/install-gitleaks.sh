@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Install the gitleaks version CI uses into ~/.local/bin, checked against its release checksum.
-# The pre-commit hook and CI's gate job need it.
+# The pre-commit hook needs it.
 #   bash bin/install-gitleaks.sh
 set -euo pipefail
 
-VERSION=8.30.1
-SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb # linux_x64
+# The pins live in CI's install step (the template's fixed part), so CI and this script cannot differ.
+pin() { sed -n "s/^ *GITLEAKS_$1: //p" "$(dirname "$0")/../.github/workflows/ci.yml" | head -n1; }
+VERSION=$(pin VERSION)
+SHA256=$(pin SHA256)
+[[ $VERSION =~ ^[0-9][0-9.]*$ && $SHA256 =~ ^[0-9a-f]{64}$ ]] || { echo "install-gitleaks: no clean pin found in .github/workflows/ci.yml" >&2; exit 1; }
 BIN="$HOME/.local/bin"
 
 if command -v gitleaks >/dev/null && [ "$(gitleaks version)" = "$VERSION" ]; then

@@ -14,7 +14,7 @@
 		"lint:js": "bin/lint-js.sh",
 		"lint": "bin/lint-js.sh && wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker vendor/bin/phpcs",
 		"lint:fix": "wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker vendor/bin/phpcbf",
-		"check": "npm run lint && npm run test",
+		"check": "bash scripts/check",
 		"prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
 		"build:zip": "bin/build-zip.sh",
 		"browse": "node bin/browse.cjs"

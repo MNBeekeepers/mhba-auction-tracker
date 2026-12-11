@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Install the actionlint version CI uses into ~/.local/bin, checked against its release checksum.
-# The pre-commit hook and CI's gate job need it.
+# The pre-commit hook needs it.
 #   bash bin/install-actionlint.sh
 set -euo pipefail
 
-VERSION=1.7.12
-SHA256=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 # linux_amd64
+# The pins live in CI's install step (the template's fixed part), so CI and this script cannot differ.
+pin() { sed -n "s/^ *ACTIONLINT_$1: //p" "$(dirname "$0")/../.github/workflows/ci.yml" | head -n1; }
+VERSION=$(pin VERSION)
+SHA256=$(pin SHA256)
+[[ $VERSION =~ ^[0-9][0-9.]*$ && $SHA256 =~ ^[0-9a-f]{64}$ ]] || { echo "install-actionlint: no clean pin found in .github/workflows/ci.yml" >&2; exit 1; }
 BIN="$HOME/.local/bin"
 
 if command -v actionlint >/dev/null && [ "$(actionlint -version | head -n1)" = "$VERSION" ]; then
