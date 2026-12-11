@@ -1,26 +1,57 @@
-# Lint and test every pull request and every push to main, with the same
-# npm scripts used locally (wp-env: WordPress 7.0 / PHP 8.4 in Docker).
+# The gate (secrets and workflow lint), then the repo's check (npm run check) on wp-env:
+# WordPress 7.0 / PHP 8.4 in Docker. The repo is public, so no job is skipped.
 name: CI
 
 on:
   pull_request:
+    branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
+  gate:
+    # The pre-commit hook's checks, which a commit can skip. gitleaks scans this branch's whole
+    # history: HEAD, not every ref, so another branch's leak can't fail this one.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks and actionlint
+        run: |
+          bash bin/install-gitleaks.sh
+          bash bin/install-actionlint.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Scan for secrets
+        run: gitleaks git . --log-opts=HEAD --redact --no-banner --verbose
+
+      - name: Lint workflows
+        run: actionlint
+
   lint-and-test:
+    # Runs even when the gate fails, so one push shows every problem. main's ruleset requires
+    # this job alone, so its last step fails it when the gate failed.
+    needs: gate
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - run: npm ci
@@ -31,8 +62,11 @@ jobs:
       - name: Install PHP dev dependencies
         run: npm run composer -- install --no-interaction --no-progress
 
-      - name: Lint (WordPress Coding Standards)
-        run: npm run lint
+      - name: Check (lint, then test)
+        run: npm run check
 
-      - name: Test (PHPUnit)
-        run: npm run test
+      - name: Fail when the gate failed
+        if: needs.gate.result != 'success'
+        run: |
+          echo "The gate job failed (secrets or workflow lint): see its log." >&2
+          exit 1
