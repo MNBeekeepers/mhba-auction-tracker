@@ -12,7 +12,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -q -- 'mhba-auction-tracker-.*-tests-cli-'; then
+# This folder's own environment: each worktree has its own. Read whole first: grep -q stopping
+# the pipe early would fail it under pipefail and look like "not running".
+env_status=$(npx wp-env status --json 2>/dev/null || true)
+if [[ $env_status != *'"status":"running"'* ]]; then
 	echo "Starting wp-env…" >&2
 	log=$(mktemp)
 	if ! npx wp-env start >"$log" 2>&1; then
