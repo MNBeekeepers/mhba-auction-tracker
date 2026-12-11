@@ -57,6 +57,7 @@ Core stores term names HTML-escaped (`&` as `&amp;`). An Event name sent out as 
 ## Tests
 
 - **Seams:** REST routes (`WP_Test_REST_TestCase`, dispatching requests), the edit screen (`edit_post()` with a faked `$_POST`), and list hooks (`manage_*` filters, `restrict_manage_posts`, `wp_edit_posts_query`). Tests assert what a manager sees or what the API returns, not private methods.
+- **A `refactor:` commit changes no behaviour.** Its proof is the existing tests staying green unchanged. A behaviour that appears along the way (a newly flagged field, a new error) gets its own commit, with its test written first, so the history shows which commit changed what a manager sees.
 - **Item intake is a seam.** The Item rules are tested through `MHBA_Auction_Item_Intake::problems()` (`tests/test-item-intake.php`). Route tests cover only what the route adds, such as how it shows problems (REST's 400 with `data.params`, the edit-screen notice).
 - **Re-register in `set_up`.** The WordPress test library unregisters meta keys after each test, so tests call the domain class's `register()`.
 - **A fix lands with a test that goes red without it.** Check it with `npm run test:mutate -- <file> '<sed expression>' --filter <test>`, which runs the tests green, applies the break, checks they go red, and always restores the file.

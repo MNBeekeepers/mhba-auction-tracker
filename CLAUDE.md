@@ -13,7 +13,8 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
 ## Local development
 - Local WordPress runs in Docker via **wp-env** (`.wp-env.json`, pinned to WP 7.0 / PHP 8.4). PHP and Composer are **not** installed in WSL — run PHP tooling inside the containers:
   - `npm run env:start` / `npm run env:stop` — site at http://localhost:8888 (admin/password), tests site at :8889
-  - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container. Add `--user=admin` when saving posts with terms: with no user, core drops `tax_input`, so the Item lands in the Current Event
+  - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container. Add `--user=admin` when saving posts with terms
+- **Core drops `tax_input` without a user who can assign terms**, so an Item saved with an Event silently lands in the Current Event. Saving with terms needs a logged-in manager: `--user=admin` in WP-CLI, `wp_set_current_user()` in a test's `set_up`.
   - `npm run seed` — fake demo data for a ticket's demo (Current Event, Donors, Items, `/auction/` pages); safe to rerun. Extend `bin/seed-demo.php` when a ticket needs more
   - `npm run test` — the PHPUnit suite (`tests/test-*.php`, WordPress's own test library) in the tests container. Starts wp-env if needed and prints only PHPUnit's output, so read it whole. Pass PHPUnit args after `--`, e.g. `npm run test -- --filter current_event`; a filter that matches nothing fails
   - `npm run test:mutate -- <file> '<sed expr>' --filter <test>` — prove a test can go red (see `bin/mutate.sh`)
@@ -26,6 +27,7 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
 - The repo root is the plugin directory (`mhba-auction-tracker/`); main file `mhba-auction-tracker.php`.
 
 ## Conventions
+- **Auction work happens on the website** ([ADR-0002](docs/adr/0002-auction-work-on-the-website.md)): screens are blocks on `/auction/` pages, talking to REST; wp-admin is for administrators. Demo a ticket on those pages. A ticket written before 2026-11-25 may still say wp-admin: build its screen on the website.
 - WordPress-native first: custom post types / taxonomies / post meta, REST API, capabilities, nonces, `$wpdb->prepare`. Custom tables only if an ADR justifies it.
 - Block editor: native features (block supports, styles, `block.json`, patterns) over inline CSS hacks.
 - Prefix everything `mhba_auction_` / `MHBA_Auction` / text domain `mhba-auction-tracker`.
@@ -39,28 +41,16 @@ Bidder data (names, emails, phones, paddle numbers, amounts owed/paid) is member
 ## Deploy
 Zip → wp-admin → Plugins → Add New → Upload Plugin → replace → activate, on production. Versioned zip names (`mhba-auction-tracker-x.y.z.zip`); bump the plugin header version and `CHANGELOG.md` together. Take a Cloudways backup before anything non-trivial, and purge both cache layers (WP Rocket + Cloudflare) after deploying. No staging unless a change is genuinely risky.
 
-## Workflow: Matt Pocock's skills
+## Workflow
 
-We build with Matt Pocock's skills (the `mattpocock-skills` plugin), following its flow:
-
-1. **Spec**: `docs/PRD.md`, sharpened with `/grill-with-docs` (which also maintains `GLOSSARY.md` and `docs/adr/`). One PRD for the whole product, organised by release; the release issue (e.g. #1 for R1) is the parent.
-2. **Tickets**: `/to-tickets` breaks a release into **tracer-bullet** tickets — each a thin end-to-end slice, demoable on its own, sized to fit one fresh context window — published as sub-issues with native blocked-by links.
-3. **Build**: `/implement #N` in a fresh session on a `feat/<N>-<slug>` branch. It drives `/tdd` (red-green-refactor, one behaviour at a time, small commits) at the agreed seam, then `/mattpocock-skills:code-review` against `main` with the ticket as the spec. Always Matt's skill (Standards + Spec reviews), never the built-in `/code-review`.
-4. **Ship**: PR with its body written by `/mattpocock-skills:pr` (Matt's skill, never another `pr` skill), merge, pick the next ticket on the **frontier** (all blockers closed).
-5. **Improve**: `/retro` after a session that went badly. `/ask-matt` when unsure which skill fits.
-
-Q is new to this workflow, so coach as we go:
-- Name where we are in the flow and the next step. Many of these skills are user-invoked only, so give Q the exact command to type.
-- Call out drift the moment it appears: a ticket outgrowing one context window, tests written after the code, layer-by-layer tickets, a session juggling several tickets. Propose the in-flow fix (split the ticket, return to red, start a fresh session).
-- Explain briefly *why* a step exists the first time it comes up.
+The dev-workflow plugin's WORKFLOW.md is the process: its stations, branches, retro and PR. This repo's specifics:
+- **Spec**: `docs/PRD.md`, one PRD for the whole product, organised by release. The release issue (e.g. #1 for R1) is the parent of its tickets.
 
 ## Agent skills
 
 ### Issue tracker
 
 Issues and specs live in GitHub Issues on `MNBeekeepers/mhba-auction-tracker` (via `gh`). See `docs/agents/issue-tracker.md`.
-
-When a session starts work on a GitHub issue, rename the session to `#<n> <issue title>`, without the release prefix (e.g. `#18 Every Item gets a Package of one`), before anything else.
 
 ### Triage labels
 
