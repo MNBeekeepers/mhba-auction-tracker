@@ -129,11 +129,53 @@ class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 		$this->assertStringContainsString( MHBA_Auction_Items_Admin::INVALID_ARG . '=', $redirect );
 	}
 
+	public function test_an_event_that_does_not_exist_is_not_saved_and_is_named_in_the_notice() {
+		$this->submit_edit_form( $this->valid_fields() + array( MHBA_Auction_Items_Admin::EVENT_FIELD => '999999' ) );
+
+		$this->assertSame( $this->current_event, MHBA_Auction_Items::event_id( $this->item_id ) );
+		$_GET[ MHBA_Auction_Items_Admin::INVALID_ARG ] = wp_parse_args( wp_parse_url( apply_filters( 'redirect_post_location', 'post.php' ), PHP_URL_QUERY ) )[ MHBA_Auction_Items_Admin::INVALID_ARG ];
+		set_current_screen( 'edit-' . MHBA_Auction_Items::POST_TYPE );
+		ob_start();
+		MHBA_Auction_Items_Admin::invalid_details_notice();
+		$notice = (string) ob_get_clean();
+		unset( $_GET[ MHBA_Auction_Items_Admin::INVALID_ARG ] );
+
+		$this->assertStringContainsString( 'saved: Event.', $notice );
+	}
+
+	public function test_an_item_saved_with_no_donor_gets_the_anonymous_donor() {
+		$this->submit_edit_form( array( MHBA_Auction_Items::DONOR => '' ) + $this->valid_fields() );
+		$this->submit_edit_form( array( MHBA_Auction_Items::DONOR => '' ) + $this->valid_fields() );
+
+		$this->assertSame( (string) MHBA_Auction_Donors::anonymous()->ID, $this->meta( MHBA_Auction_Items::DONOR ) );
+		$this->assertStringNotContainsString( MHBA_Auction_Items_Admin::INVALID_ARG, apply_filters( 'redirect_post_location', 'post.php' ) );
+	}
+
+	public function test_a_trashed_donor_is_not_saved_and_is_flagged() {
+		$this->submit_edit_form( $this->valid_fields() );
+		$trashed = self::factory()->post->create(
+			array(
+				'post_type'   => MHBA_Auction_Donors::POST_TYPE,
+				'post_status' => 'trash',
+			)
+		);
+
+		$this->submit_edit_form( array( MHBA_Auction_Items::DONOR => (string) $trashed ) + $this->valid_fields() );
+
+		$this->assertSame( (string) $this->donor_id, $this->meta( MHBA_Auction_Items::DONOR ) );
+		$this->assertStringContainsString( MHBA_Auction_Items_Admin::INVALID_ARG . '=' . MHBA_Auction_Items::DONOR, apply_filters( 'redirect_post_location', 'post.php' ) );
+	}
+
+	public function test_the_empty_donor_choice_reads_anonymous() {
+		$this->assertStringContainsString( '<option value="">— Anonymous —</option>', $this->details_box() );
+	}
+
 	public function test_nothing_is_saved_without_the_nonce() {
 		$this->submit_edit_form( $this->valid_fields(), false );
 
 		$this->assertSame( '', $this->meta( MHBA_Auction_Items::LOCATION ) );
-		$this->assertSame( '0', $this->meta( MHBA_Auction_Items::DONOR ) );
+		// The Item itself is saved, with no Donor from the form: it gets the Anonymous Donor.
+		$this->assertSame( (string) MHBA_Auction_Donors::anonymous()->ID, $this->meta( MHBA_Auction_Items::DONOR ) );
 	}
 
 	public function test_a_hand_typed_number_is_ignored() {

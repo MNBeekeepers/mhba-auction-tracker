@@ -182,6 +182,7 @@ class MHBA_Auction_Items {
 		}
 		self::keep_one_event( (int) $post_id );
 		self::put_in_current_event_if_none( (int) $post_id );
+		self::give_anonymous_donor_if_none( (int) $post_id );
 		self::number_in_its_event( (int) $post_id );
 		MHBA_Auction_Packages::hold( (int) $post_id, $post_before instanceof WP_Post ? $post_before->post_title : null );
 	}
@@ -220,6 +221,17 @@ class MHBA_Auction_Items {
 		$current = MHBA_Auction_Events::current();
 		if ( $current ) {
 			wp_set_object_terms( $item_id, $current->term_id, MHBA_Auction_Events::TAXONOMY );
+		}
+	}
+
+	/**
+	 * An Item saved without a Donor gets the Anonymous Donor. Item intake
+	 * has already refused a Donor that isn't one, so 0 here means none was given.
+	 */
+	private static function give_anonymous_donor_if_none( int $item_id ): void {
+		$anonymous = (int) get_post_meta( $item_id, self::DONOR, true ) ? null : MHBA_Auction_Donors::anonymous();
+		if ( $anonymous ) {
+			update_post_meta( $item_id, self::DONOR, $anonymous->ID );
 		}
 	}
 
@@ -306,74 +318,34 @@ class MHBA_Auction_Items {
 	}
 
 	/**
-	 * Why a value isn't valid for an Item detail, or null if it is. The one
-	 * rule for both REST and the edit screen.
-	 *
-	 * @param string $key   Meta key, one of fields().
-	 * @param mixed  $value The submitted value.
-	 */
-	public static function invalid_detail( string $key, $value ): ?string {
-		switch ( $key ) {
-			case self::DONOR:
-				$donor = is_numeric( $value ) ? get_post( (int) $value ) : null;
-				return $donor && MHBA_Auction_Donors::POST_TYPE === $donor->post_type && 'trash' !== $donor->post_status
-					? null
-					: __( 'Please choose one of the Donors.', 'mhba-auction-tracker' );
-			case self::QUANTITY:
-				$quantity = is_float( $value ) ? false : filter_var( $value, FILTER_VALIDATE_INT );
-				return false !== $quantity && $quantity >= 1
-					? null
-					: __( 'Quantity must be a whole number, 1 or more.', 'mhba-auction-tracker' );
-			case self::ESTIMATED_VALUE:
-				return is_numeric( $value ) && (float) $value >= 0 && is_finite( (float) $value )
-					? null
-					: __( 'Estimated value must be an amount of 0 or more.', 'mhba-auction-tracker' );
-			case self::STATUS:
-				return is_string( $value ) && array_key_exists( $value, self::statuses() )
-					? null
-					: __( 'An Item is either Pledged or Received.', 'mhba-auction-tracker' );
-		}
-		return null;
-	}
-
-	/**
-	 * Refuse a REST request with invalid Item details before anything is
-	 * saved: core saves the post before its meta, so a meta error found
-	 * later would leave a half-saved Item. A new Item needs a Donor, an
-	 * Item is in at most one Event, and Item numbers are never typed.
+	 * Refuse a REST request that Item intake finds problems with, before
+	 * anything is saved: core saves the post before its meta, so a meta
+	 * error found later would leave a half-saved Item. The first problem is
+	 * the message; all of them are in the error data, keyed by field.
 	 *
 	 * @param stdClass|WP_Error $prepared_post The post about to be saved.
 	 * @param WP_REST_Request   $request       The request.
 	 * @return stdClass|WP_Error
 	 */
 	public static function reject_invalid_request( $prepared_post, $request ) {
-		$meta = is_array( $request['meta'] ) ? $request['meta'] : array();
-		if ( empty( $prepared_post->ID ) && ! array_key_exists( self::DONOR, $meta ) ) {
-			$meta[ self::DONOR ] = 0;
+		$item_id = (int) ( $prepared_post->ID ?? 0 );
+		$details = is_array( $request['meta'] ) ? $request['meta'] : array();
+		if ( null !== $request[ MHBA_Auction_Events::TAXONOMY ] ) {
+			$details[ MHBA_Auction_Events::TAXONOMY ] = $request[ MHBA_Auction_Events::TAXONOMY ];
 		}
 
-		$message = null;
-		if ( array_key_exists( self::NUMBER, $meta ) ) {
-			$message = __( 'Item numbers are assigned automatically and cannot be set.', 'mhba-auction-tracker' );
-		} elseif ( is_array( $request[ MHBA_Auction_Events::TAXONOMY ] ) && count( $request[ MHBA_Auction_Events::TAXONOMY ] ) > 1 ) {
-			$message = __( 'An Item belongs to one Event.', 'mhba-auction-tracker' );
-		} else {
-			foreach ( $meta as $key => $value ) {
-				$message = self::invalid_detail( (string) $key, $value );
-				if ( null !== $message ) {
-					break;
-				}
-			}
-		}
-		if ( null === $message && array_key_exists( self::PACKAGE, $meta ) ) {
-			$item_id = (int) ( $prepared_post->ID ?? 0 );
-			$message = MHBA_Auction_Packages::invalid_move( $item_id, $meta[ self::PACKAGE ], self::event_after_save( $item_id, $request[ MHBA_Auction_Events::TAXONOMY ] ) );
-		}
-
-		if ( null === $message ) {
+		$problems = MHBA_Auction_Item_Intake::problems( $details, $item_id );
+		if ( ! $problems ) {
 			return $prepared_post;
 		}
-		return new WP_Error( 'rest_invalid_param', $message, array( 'status' => 400 ) );
+		return new WP_Error(
+			'rest_invalid_param',
+			reset( $problems ),
+			array(
+				'status' => 400,
+				'params' => $problems,
+			)
+		);
 	}
 
 	/**

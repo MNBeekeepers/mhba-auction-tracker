@@ -248,10 +248,56 @@ class Test_MHBA_Auction_Items_REST extends WP_Test_REST_TestCase {
 		);
 	}
 
-	public function test_an_item_needs_a_donor() {
+	public function test_an_item_created_with_donor_0_gets_the_anonymous_donor() {
 		$response = $this->create_item( 'Jar of honey', array( MHBA_Auction_Items::DONOR => 0 ) );
 
-		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 201, $response->get_status() );
+		$this->assertSame( MHBA_Auction_Donors::anonymous()->ID, $this->read_item( $response->get_data()['id'] )['meta'][ MHBA_Auction_Items::DONOR ] );
+	}
+
+	public function test_an_item_created_without_a_donor_gets_the_anonymous_donor() {
+		$response = $this->dispatch(
+			'POST',
+			self::ROUTE,
+			array(
+				'title'  => 'Jar of honey',
+				'status' => 'publish',
+			)
+		);
+
+		$this->assertSame( 201, $response->get_status() );
+		$this->assertSame( MHBA_Auction_Donors::anonymous()->ID, $this->read_item( $response->get_data()['id'] )['meta'][ MHBA_Auction_Items::DONOR ] );
+	}
+
+	public function test_an_item_whose_donor_is_emptied_gets_the_anonymous_donor() {
+		$id = $this->create_item( 'Jar of honey' )->get_data()['id'];
+
+		$response = $this->dispatch( 'POST', self::ROUTE . '/' . $id, array( 'meta' => array( MHBA_Auction_Items::DONOR => 0 ) ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( MHBA_Auction_Donors::anonymous()->ID, $this->read_item( $id )['meta'][ MHBA_Auction_Items::DONOR ] );
+	}
+
+	public function test_a_trashed_donor_is_refused_not_made_anonymous() {
+		wp_trash_post( $this->donor_id );
+
+		$response = $this->create_item( 'Jar of honey' );
+
+		$this->assertErrorResponse( 'rest_invalid_param', $response, 400 );
+	}
+
+	public function test_a_refused_item_lists_every_problem() {
+		$response = $this->create_item(
+			'Jar of honey',
+			array(
+				MHBA_Auction_Items::QUANTITY => 0,
+				MHBA_Auction_Items::STATUS   => 'sold',
+			)
+		);
+
+		$this->assertErrorResponse( 'rest_invalid_param', $response, 400 );
+		$this->assertSame( 'Quantity must be a whole number, 1 or more.', $response->get_data()['message'] );
+		$this->assertSame( array( MHBA_Auction_Items::QUANTITY, MHBA_Auction_Items::STATUS ), array_keys( $response->get_data()['data']['params'] ) );
 	}
 
 	public function test_zero_estimated_value_is_allowed() {

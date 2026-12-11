@@ -21,3 +21,7 @@ All notable changes to this plugin. Versions follow the plugin header in `mhba-a
 - Capability `mhba_auction_manage`, required to read, create, edit or delete Events (admin screen and REST `/wp-json/wp/v2/mhba_auction_event`; logged-out visitors get a 401). Administrators have it.
 - **Auction manager** and **Auction volunteer** roles, created (or reset to current capabilities) when the plugin is activated or, after an in-place upgrade, on the next admin page load; kept on deactivation and removed when the plugin is deleted. Managers have `mhba_auction_manage` and `mhba_auction_run_event`; volunteers have only `mhba_auction_run_event` (event-night work, used from R2) and can't see the catalogue. Administrators have both capabilities.
 - PHPUnit harness running in the wp-env tests container (`npm run test`), and a release-zip build script (`npm run build:zip`).
+
+### Changed
+- **An Item saved with no Donor gets the Anonymous Donor** instead of being refused, on every route: REST (Donor missing on create, or `0`), the edit screen (the empty choice now reads **— Anonymous —**), and code. The Anonymous Donor is an ordinary Donor named "Anonymous", made the first time it's needed and made afresh if it was deleted or trashed. A Donor that isn't one, or is in the Trash, is still refused.
+- **Item rules have one home, Item intake**, which REST and the edit screen both call. REST's 400 now lists every problem in `data.params`, not just the first. The edit screen now names an Event that doesn't exist instead of dropping it silently.
