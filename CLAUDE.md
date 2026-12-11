@@ -18,7 +18,7 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
   - `npm run test` — the PHPUnit suite (`tests/test-*.php`, WordPress's own test library) in the tests container. Starts wp-env if needed and prints only PHPUnit's output, so read it whole. Pass PHPUnit args after `--`, e.g. `npm run test -- --filter current_event`; a filter that matches nothing fails
   - `npm run test:mutate -- <file> '<sed expr>' --filter <test>` — prove a test can go red (see `bin/mutate.sh`)
   - `npm run lint` — WordPress Coding Standards (`phpcs.xml.dist`); `npm run lint:fix` fixes what it can
-  - `npm run check` — the repo's check: lint, then test. CI runs it too ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
+  - `npm run check` — the repo's check: lint, then test (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml))
   - `npm run composer -- install` — install the PHPUnit and PHPCS dev dependencies into `vendor/` (once, or after `composer.json` changes)
   - `npm run build:zip` — release zip in `build/`, built from committed files only (see `.gitattributes`)
   - `npm run browse -- <path> [--width=360] [--user=<login>] [--steps=<demo.cjs>]` — open a local page in headless Chrome, logged in, and list console errors, failed requests and sideways scroll; `--steps` clicks through a demo (see `bin/browse.cjs`). Use it to check a screen and before handing Q a demo
