@@ -1,5 +1,6 @@
 # PRD: MHBA Banquet Auction Tracker
 
+**Role:** the Product doc: why the auction tracker exists, who uses it and when each release ships. Requirements live in Spec issues ([WORKFLOW.md](https://github.com/quilaho/dev-workflow/blob/main/WORKFLOW.md), Spec station), linked from the Release Plan below. R1's Spec is #1, which reads its requirements from this doc. For R2 onward, the stories and decisions below are input to each feature's grill: when to-spec writes the feature's Spec issue, they move into it, and this doc links to it.
 **Status:** v0.3 (2026-11-25): all auction work moves to the website ([ADR-0002](adr/0002-auction-work-on-the-website.md)). v0.2 was grilled on 2026-11-16. Vocabulary is fixed in [`GLOSSARY.md`](../GLOSSARY.md), and architectural decisions are in [`docs/adr/`](adr/).
 **Source:** Design meeting between Q (MHBA VP, developer) and the banquet auction lead, November 2026, plus a walkthrough of the 2026 auction spreadsheet and Zeffy's auction feature, then a `/grill-with-docs` session.
 **Target event:** 2027 annual banquet, **February 20, 2027**. Intake lock: **February 8, 2027**.
@@ -133,14 +134,14 @@ Online/QR bidding by people who aren't in the room (Zeffy-style) is a **later ph
 
 Development uses fake test data. The real Item and Zeffy data arrives close to the Event, so imports must be robust and re-runnable.
 
-| Release | Target | Scope |
-|---|---|---|
-| R1 | early January 2027 | Auction roles alongside s2Member levels; the Auction pages (login, menu link, `/auction/` landing); Events, Donors, Items and Packages on the website; Item CSV import; MCP catalogue abilities. The catalogue's domain rules, numbering and REST, plus the wp-admin screens, were built before ADR-0002. |
-| R2 | mid-January 2027 | Paddles + Zeffy import, Sale method, live run order, bid sheet and run sheet printing, intake lock |
-| R3 | February 8, 2027 | Sale entry, Walk-ins, voids, checkout, Payments, emailed receipts, Close Event |
-| Rehearsal | week of February 12, 2027 | Mock auction with anonymised 2026 data |
-| Banquet | February 20, 2027 | |
-| R4 | after the banquet | Reports, Donor contact / thank-you tracking, member linking, CSV exports |
+| Release | Target | Spec | Scope |
+|---|---|---|---|
+| R1 | early January 2027 | [#1](https://github.com/MNBeekeepers/mhba-auction-tracker/issues/1) | Auction roles alongside s2Member levels; the Auction pages (login, menu link, `/auction/` landing); Events, Donors, Items and Packages on the website; Item CSV import; MCP catalogue abilities. The catalogue's domain rules, numbering and REST, plus the wp-admin screens, were built before ADR-0002. |
+| R2 | mid-January 2027 | not yet written | Paddles + Zeffy import, Sale method, live run order, bid sheet and run sheet printing, intake lock |
+| R3 | February 8, 2027 | not yet written | Sale entry, Walk-ins, voids, checkout, Payments, emailed receipts, Close Event |
+| Rehearsal | week of February 12, 2027 | | Mock auction with anonymised 2026 data |
+| Banquet | February 20, 2027 | | |
+| R4 | after the banquet | not yet written | Reports, Donor contact / thank-you tracking, member linking, CSV exports |
 
 ## Testing Decisions
 
