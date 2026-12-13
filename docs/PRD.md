@@ -183,4 +183,4 @@ Development uses fake test data. The real Item and Zeffy data arrives close to t
 
 - **Stakeholders:** the auction lead (primary user), the auctioneer (strongly prefers no attendee-facing tech, and makes changes on the fly), the raffle organizer, the treasurer, and Q (developer, checkout volunteer in 2026).
 - **Reference material:** the 2026 auction workbook (item/donor tab, package column, auction-winners tab, checkout pivot by paddle) and Zeffy's auction campaign setup.
-- **Production constraints** (from `CLAUDE.md`): WP 7.0 / PHP 8.4, latin1 database, a small 1 GB host, two page-cache layers, WP Mail SMTP for outgoing mail.
+- **Production constraints** (from [`docs/development.md`](development.md)): WP 7.0 / PHP 8.4, latin1 database, a small 1 GB host, two page-cache layers, WP Mail SMTP for outgoing mail.
