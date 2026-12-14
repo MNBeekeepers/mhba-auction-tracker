@@ -38,7 +38,7 @@ Each Auction page (ADR-0002) is one plugin block on a block-editor page under `/
 - **Phone-first CSS** in the block's `style.css`, every class prefixed `mhba-auction-<area>__`, colours as custom properties on the block wrapper: one column with 44 px+ tap targets at 360 px and no sideways scroll; side-by-side from 800 px. Support `align: wide/full` so the page can give a laptop layout room. Check 360 px in Chrome's device toolbar (F12, then Ctrl+Shift+M); an agent runs `npm run browse -- <path> --width=360`, which reports sideways scroll.
 - **Errors sit beside the control that caused them.** A failed save shows its message next to the button or field the person just used, not at the top of a panel, where a long list pushes it out of view and the button looks dead.
 - **Messages use the glossary's words.** Whatever a person reads says Event, Item, Package, Donor; a core error worded as "term", "taxonomy" or "post" that can reach a screen gets reworded where the plugin's REST controller returns it (see `MHBA_Auction_REST_Events_Controller::create_item`).
-- **No JavaScript unit tests in v1** (ADR-0002): every rule lives in PHP and is tested there, and each ticket ends with a hands-on demo at phone width.
+- **No unit tests for the block JavaScript in v1** (ADR-0002; the Node dev scripts in `bin/` may have them, in `tests/js/`): every rule lives in PHP and is tested there, and each ticket ends with a hands-on demo at phone width.
 
 ## Raw SQL and the object cache
 

@@ -3,7 +3,7 @@
  * Open a page of the local site in headless Chrome, logged in, and report
  * what went wrong: console errors, uncaught errors, failed requests, and
  * sideways scroll. The agent's way to check a screen when the desktop
- * browser can't reach localhost:8888.
+ * browser can't reach this folder's site (port 8888 in the main checkout; see npm run env:ports).
  *
  *   npm run browse -- /auction/catalogue/
  *   npm run browse -- /auction/catalogue/ --width=360 --user=<login>
@@ -20,8 +20,7 @@
 const { execFileSync } = require( 'node:child_process' );
 const path = require( 'node:path' );
 const { chromium } = require( 'playwright-core' );
-
-const SITE = 'http://localhost:8888';
+const { siteUrl } = require( './worktree-ports.cjs' );
 
 function parseArgs( argv ) {
 	const args = { path: '/', user: 'admin', width: 1280, steps: '' };
@@ -71,7 +70,7 @@ function loginCookie( login ) {
 		page.on( 'response', ( r ) => r.status() >= 400 && problems.push( `${ r.status() } ${ r.request().method() } ${ r.url() }` ) );
 		page.on( 'requestfailed', ( r ) => problems.push( `failed ${ r.method() } ${ r.url() }: ${ r.failure()?.errorText }` ) );
 
-		await page.goto( SITE + args.path, { waitUntil: 'networkidle' } );
+		await page.goto( ( await siteUrl( path.resolve( __dirname, '..' ) ) ) + args.path, { waitUntil: 'networkidle' } );
 		if ( args.steps ) {
 			await require( path.resolve( args.steps ) )( page );
 			await page.waitForLoadState( 'networkidle' );
