@@ -47,7 +47,7 @@ The one Donor, named "Anonymous", that an Item gets when it's saved with no Dono
 _Avoid_: Unknown donor, no donor
 
 **Item intake**:
-The rules an Item must pass to be added or changed, whichever way it arrives (edit screen, REST, CSV import, Claude). Every Item has a description and a Donor (the Anonymous Donor if none is given), is in at most one Event (one that exists; the Current Event if none is given), never has a typed Item number, and joins only a Package in its own Event. Intake reports every problem at once. The Intake lock will be one of these rules.
+The rules an Item must pass to be added or changed, whichever way it arrives (edit screen, REST, CSV import). Every Item has a description and a Donor (the Anonymous Donor if none is given), is in at most one Event (one that exists; the Current Event if none is given), never has a typed Item number, and joins only a Package in its own Event. Intake reports every problem at once. The Intake lock will be one of these rules.
 _Avoid_: Item validation, item import (import is one way in)
 
 **Donor contact**:
