@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Start this folder's wp-env if it isn't running, quietly: its log prints only when the start fails.
+# Give a Worktree its own ports (bin/worktree-ports.cjs), then start this folder's wp-env if it isn't
+# running, quietly: its log prints only when the start fails.
 # bin/test.sh and scripts/check run it first.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+# A Worktree's own ports (.wp-env.override.json), so it can run beside the main checkout's wp-env.
+node bin/worktree-ports.cjs >/dev/null
 
 # This folder's own environment: each worktree has its own. Read whole first: grep -q stopping
 # the pipe early would fail it under pipefail and look like "not running".

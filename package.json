@@ -3,7 +3,8 @@
 	"private": true,
 	"description": "Banquet auction tracking plugin for MHBA (mnbeekeepers.com)",
 	"scripts": {
-		"env:start": "wp-env start",
+		"env:ports": "node bin/worktree-ports.cjs",
+		"env:start": "node bin/worktree-ports.cjs && wp-env start",
 		"env:stop": "wp-env stop",
 		"env:clean": "wp-env clean all",
 		"wp": "wp-env run cli wp",
@@ -11,6 +12,7 @@
 		"composer": "wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker composer",
 		"test": "bin/test.sh",
 		"test:mutate": "bin/mutate.sh",
+		"test:js": "node --test tests/js/*.test.cjs",
 		"lint:js": "bin/lint-js.sh",
 		"lint": "bin/lint-js.sh && wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker vendor/bin/phpcs",
 		"lint:fix": "wp-env run tests-cli --env-cwd=wp-content/plugins/mhba-auction-tracker vendor/bin/phpcbf",
