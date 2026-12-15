@@ -1,8 +1,8 @@
 <?php
 /**
  * Item intake: the rules an Item must pass to be added or changed,
- * whichever way it arrives (REST, the edit screen, and later the CSV import
- * and Claude). Each way in is a thin route: it hands the submitted details
+ * whichever way it arrives (REST, the edit screen, and later the CSV
+ * import). Each way in is a thin route: it hands the submitted details
  * here, shows the problems its own way, and does its own writing.
  *
  * @package MHBA_Auction_Tracker

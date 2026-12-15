@@ -16,7 +16,7 @@ Donors (`includes/class-mhba-auction-donors*.php`) and Items (`includes/class-mh
 
 ## Saving and validation
 
-- **Item rules live in Item intake; every write path calls it.** `MHBA_Auction_Item_Intake::problems()` checks a whole Item (each detail's rule, the Event, no typed number, the Package) and returns every problem keyed by field. REST, the edit screen and any later way in (CSV import, Claude) hand it the submitted details, show its problems their own way and do their own writes. They never restate a rule. A new Item rule goes into Item intake, not into a route.
+- **Item rules live in Item intake; every write path calls it.** `MHBA_Auction_Item_Intake::problems()` checks a whole Item (each detail's rule, the Event, no typed number, the Package) and returns every problem keyed by field. REST, the edit screen and any later way in (such as the CSV import) hand it the submitted details, show its problems their own way and do their own writes. They never restate a rule. A new Item rule goes into Item intake, not into a route.
 - **Defaults are filled in after the save, not refused.** No Event means the Current Event and no Donor means the Anonymous Donor, both set in `MHBA_Auction_Items::after_save`. That way every route gets them, including code that calls `wp_insert_post`.
 - **REST validates in `rest_pre_insert_{post_type}`.** Core's posts controller saves the post *before* its meta and validates meta only then, so a meta error found later leaves a half-saved record. Refuse the whole request there with a 400 `rest_invalid_param`.
 - **The edit screen keeps the old value.** An invalid field isn't saved, the rest are, and a redirect flag drives an admin notice naming what wasn't saved.

@@ -27,7 +27,7 @@ A WordPress plugin on mnbeekeepers.com that replaces the spreadsheet as the syst
 
 Everyone who works the auction does it on logged-in **Auction pages** on the website (under `/auction/`), not in the WordPress dashboard. The pages work on a phone, tablet or laptop. Only site administrators use wp-admin.
 
-- **Before the Event:** Items are recorded as they're pledged or received, imported in bulk from the donor spreadsheet, or fed in through Claude via MCP. Each Item gets a system-assigned number. Items are grouped into Packages, and a standalone Item is a Package of one. About a week before the banquet, the auction lead and the auctioneer assign each Package a Sale method (Live, Silent or Raffle). Bid sheets and the live run sheet are printed from the system. Paddles are pre-assigned in the Zeffy registration export, imported, and printed on labels that attendees pick up on the way in.
+- **Before the Event:** Items are recorded as they're pledged or received, or imported in bulk from the donor spreadsheet. Each Item gets a system-assigned number. Items are grouped into Packages, and a standalone Item is a Package of one. About a week before the banquet, the auction lead and the auctioneer assign each Package a Sale method (Live, Silent or Raffle). Bid sheets and the live run sheet are printed from the system. Paddles are pre-assigned in the Zeffy registration export, imported, and printed on labels that attendees pick up on the way in.
 - **At the Event:** volunteers record each Sale against a Package as Paddle, units and amount. A Package holding a single Item with quantity above one can be sold in parts to several winners. Walk-ins get a Paddle at the door. Nothing added after the intake lock can be auctioned.
 - **At checkout:** a volunteer enters one or more Paddle numbers and sees everything they won, with live, silent and grand totals. The volunteer records the Payment, and an itemised receipt is emailed. Winners take their items home at checkout. The plugin doesn't handle money.
 - **After the Event:** reports show sold price vs. estimated value per Item and Donor, outstanding Balances, and Donor contacts still to thank. Paddles can be linked to MHBA members after the fact for analysis. Donor history carries into next year.
@@ -52,7 +52,7 @@ Online/QR bidding by people who aren't in the room (Zeffy-style) is a **later ph
 6. As an auction committee member, I want to mark each Item as Pledged or Received, so that I can chase Items that haven't arrived.
 7. As an auction committee member, I want to attach a photo to an Item, taken with my phone's camera if I like, so that it can be shown on bid sheets and in a future online catalogue.
 8. As the auction lead, I want to import Items in bulk from the donor spreadsheet, with a preview of what will be added and any row errors or likely duplicates before I confirm, so that I don't retype what donors already submitted.
-9. As the auction lead, I want to add and update Donors, Items and Packages by talking to Claude (through MCP), so that cataloguing a pile of donations is fast.
+9. _Dropped 2026-12-15: cataloguing by talking to Claude. The website and the CSV import cover it._
 10. As the auction lead, I want a list of past Donors not yet asked this Event, with their past Items and results, so that we can ask them again.
 
 ### Packaging and assignment
@@ -124,7 +124,7 @@ Online/QR bidding by people who aren't in the room (Zeffy-style) is a **later ph
 - **Raffle:** Raffle Packages are catalogued and thanked. An optional Raffle result records the winner and ticket money raised and is never billed. (Pending the raffle organizer's confirmation of per-Package drawings; non-blocking.)
 - **Roles:** *Auction volunteer* (record Sales, issue Walk-in Paddles, take Payments, send receipts) and *Auction manager* (also manage the catalogue, imports, intake lock, Close Event, reports). Both see all contact details; MHBA's community is small and doesn't need PII hidden from volunteers. An auction role sits alongside a member's s2Member level, never replacing it. After login, auction-role users get an Auction link in the site menu and land on `/auction/`; they don't see the admin bar and are kept out of wp-admin.
 - **Imports:** CSV with a preview-then-confirm step. The Zeffy import matches on Paddle number and never deletes a Paddle that has Sales. The Item import only adds new Items and warns about likely duplicates. No live integrations.
-- **MCP abilities** (following `mhba-content-abilities`): create, update and search Donors, Items and Packages, plus read-only reports. No MCP writes to Sales or Payments.
+- **MCP abilities** (following `mhba-content-abilities`): read-only reports. No MCP writes.
 - **Member link:** manual, via `/wp-json/mhba/v1/members`. No auto-matching on import.
 - **Connectivity:** online-only screens. The fallback is paper: bid sheets plus a pre-printed live Sale slip pad, keyed in when the connection returns. No offline sync.
 - **Caching:** everything under `/auction/` bypasses WP Rocket and Cloudflare page caching (the plugin sends no-cache headers, plus one exclusion rule in each cache). Screens fetch on demand and poll slowly, if at all.
@@ -136,7 +136,7 @@ Development uses fake test data. The real Item and Zeffy data arrives close to t
 
 | Release | Target | Spec | Scope |
 |---|---|---|---|
-| R1 | early January 2027 | [#1](https://github.com/MNBeekeepers/mhba-auction-tracker/issues/1) | Auction roles alongside s2Member levels; the Auction pages (login, menu link, `/auction/` landing); Events, Donors, Items and Packages on the website; Item CSV import; MCP catalogue abilities. The catalogue's domain rules, numbering and REST, plus the wp-admin screens, were built before ADR-0002. |
+| R1 | early January 2027 | [#1](https://github.com/MNBeekeepers/mhba-auction-tracker/issues/1) | Auction roles alongside s2Member levels; the Auction pages (login, menu link, `/auction/` landing); Events, Donors, Items and Packages on the website; Item CSV import. The catalogue's domain rules, numbering and REST, plus the wp-admin screens, were built before ADR-0002. |
 | R2 | mid-January 2027 | not yet written | Paddles + Zeffy import, Sale method, live run order, bid sheet and run sheet printing, intake lock |
 | R3 | February 8, 2027 | not yet written | Sale entry, Walk-ins, voids, checkout, Payments, emailed receipts, Close Event |
 | Rehearsal | week of February 12, 2027 | | Mock auction with anonymised 2026 data |
