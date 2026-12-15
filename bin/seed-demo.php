@@ -9,6 +9,9 @@
  * /auction/ and /auction/catalogue/ carrying the catalogue block, and
  * /auction/donors/ carrying the Donors block.
  *
+ * Also a member, "demo-member", at a stand-in for an s2Member level (s2Member
+ * isn't installed locally), to give an auction role to in wp-admin.
+ *
  * Runs only on a local or development site. Add to it when a ticket needs
  * more demo data; keep everything obviously fake.
  *
@@ -112,7 +115,35 @@ function mhba_auction_seed_demo(): void {
 	$page    = mhba_auction_seed_page( 'auction/catalogue', 'Catalogue', $auction, '<!-- wp:mhba-auction-tracker/catalogue {"align":"wide"} /-->' );
 	mhba_auction_seed_page( 'auction/donors', 'Donors', $auction, '<!-- wp:mhba-auction-tracker/donors {"align":"wide"} /-->' );
 
+	mhba_auction_seed_member();
+
 	WP_CLI::success( sprintf( 'Demo data ready: %d Items in "Demo Banquet 2027". Open %s', count( $items ), get_permalink( $page ) ) );
+}
+
+/**
+ * Makes stand-ins for the s2Member Level 1 and 2 roles, and a member with Level 1.
+ */
+function mhba_auction_seed_member(): void {
+	$caps = array( 'read' => true );
+	foreach ( array( 1, 2 ) as $level ) {
+		$caps[ 'access_s2member_level' . $level ] = true;
+		add_role( 's2member_level' . $level, sprintf( 's2Member Level %d (stand-in)', $level ), $caps );
+	}
+	if ( ! username_exists( 'demo-member' ) ) {
+		$member_id = wp_insert_user(
+			array(
+				'user_login'   => 'demo-member',
+				'user_pass'    => wp_generate_password(),
+				'user_email'   => 'demo-member@example.com',
+				'display_name' => 'Demo Member',
+				'role'         => 's2member_level1',
+			)
+		);
+		if ( is_wp_error( $member_id ) ) {
+			WP_CLI::error( $member_id );
+		}
+		WP_CLI::log( 'Created user demo-member' );
+	}
 }
 
 /**

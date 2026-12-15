@@ -17,6 +17,7 @@ class MHBA_Auction_Roles {
 
 	const MANAGER   = 'mhba_auction_manager';
 	const VOLUNTEER = 'mhba_auction_volunteer';
+	const ALL       = array( self::MANAGER, self::VOLUNTEER );
 
 	/** Bump whenever a role's capabilities change, so sites pick it up. */
 	const VERSION = 2;
@@ -67,8 +68,8 @@ class MHBA_Auction_Roles {
 	}
 
 	/**
-	 * Remove both roles. Users who had one are left with no role; their
-	 * auction capabilities go with it.
+	 * Remove both roles. Users who had one keep any other role they have;
+	 * their auction capabilities go with it.
 	 */
 	public static function uninstall(): void {
 		remove_role( self::MANAGER );
