@@ -26,12 +26,16 @@ class MHBA_Auction_Items_Admin {
 	/** @var string[] Details refused on this save, for the redirect. */
 	private static array $invalid = array();
 
+	/** @var bool Whether this save was of a new Item still lacking its description. */
+	private static bool $not_added = false;
+
 	public static function init(): void {
 		$type = MHBA_Auction_Items::POST_TYPE;
 		add_filter( 'use_block_editor_for_post_type', array( __CLASS__, 'use_classic_editor' ), 10, 2 );
 		add_filter( 'enter_title_here', array( __CLASS__, 'description_placeholder' ), 10, 2 );
 		add_action( 'add_meta_boxes_' . $type, array( __CLASS__, 'add_meta_boxes' ) );
 		add_action( 'save_post_' . $type, array( __CLASS__, 'save' ), 10, 2 );
+		add_filter( 'wp_insert_post_data', array( __CLASS__, 'keep_description_if_blank' ), 20, 3 );
 		add_action( 'admin_notices', array( __CLASS__, 'invalid_details_notice' ) );
 		add_filter( 'post_updated_messages', array( __CLASS__, 'updated_messages' ) );
 		add_filter( 'manage_' . $type . '_posts_columns', array( __CLASS__, 'columns' ) );
@@ -224,6 +228,10 @@ class MHBA_Auction_Items_Admin {
 		$event   = MHBA_Auction_Events::TAXONOMY;
 		$package = MHBA_Auction_Items::PACKAGE;
 		$details = array();
+		if ( isset( $_POST['post_title'] ) ) {
+			// Already saved, or kept if blank (keep_description_if_blank): checked here so the notice names it.
+			$details[ MHBA_Auction_Items::DESCRIPTION ] = (string) wp_unslash( $_POST['post_title'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		}
 		foreach ( array_keys( $fields ) as $key ) {
 			if ( isset( $_POST[ $key ] ) ) {
 				$details[ $key ] = trim( (string) wp_unslash( $_POST[ $key ] ) ); // Checked by Item intake, then sanitised by the field's own sanitiser.
@@ -252,12 +260,45 @@ class MHBA_Auction_Items_Admin {
 			update_post_meta( $post_id, $package, absint( $details[ $package ] ) );
 		}
 
+		self::$not_added = 'auto-draft' === $post->post_status;
+
 		if ( self::$invalid ) {
 			add_filter( 'redirect_post_location', array( __CLASS__, 'flag_invalid_details' ) );
 		}
 	}
 
+	/**
+	 * When Item intake refuses the description, keep the one the Item has:
+	 * core saves the title with the post, before save() runs. An Item still
+	 * being added has none to keep, so it stays core's auto-draft (no Item
+	 * number, not in any list) and its form comes back to be finished.
+	 *
+	 * @param array<string, mixed> $data                Slashed post data about to be saved.
+	 * @param array<string, mixed> $postarr             Slashed, sanitised post data.
+	 * @param array<string, mixed> $unsanitized_postarr Slashed post data as submitted.
+	 * @return array<string, mixed>
+	 */
+	public static function keep_description_if_blank( $data, $postarr, $unsanitized_postarr ): array {
+		$item_id = (int) ( $postarr['ID'] ?? 0 );
+		if ( MHBA_Auction_Items::POST_TYPE !== ( $data['post_type'] ?? '' ) || ! $item_id || ! isset( $unsanitized_postarr['post_title'] ) ) {
+			return $data;
+		}
+		$description = (string) wp_unslash( $unsanitized_postarr['post_title'] );
+		$item        = get_post( $item_id );
+		if ( ! $item || ! MHBA_Auction_Item_Intake::problems( array( MHBA_Auction_Items::DESCRIPTION => $description ), $item_id ) ) {
+			return $data;
+		}
+		$data['post_title'] = wp_slash( $item->post_title );
+		if ( 'auto-draft' === $item->post_status ) {
+			$data['post_status'] = 'auto-draft';
+		}
+		return $data;
+	}
+
 	public static function flag_invalid_details( string $location ): string {
+		if ( self::$not_added ) {
+			$location = remove_query_arg( 'message', $location ); // Core's "Item saved."
+		}
 		return add_query_arg( self::INVALID_ARG, implode( ',', self::$invalid ), $location );
 	}
 
@@ -269,7 +310,7 @@ class MHBA_Auction_Items_Admin {
 			return;
 		}
 		// Only known field keys are used, and only their labels are printed.
-		$fields                                  = MHBA_Auction_Items::fields();
+		$fields                                  = array( MHBA_Auction_Items::DESCRIPTION => array( 'label' => __( 'Description', 'mhba-auction-tracker' ) ) ) + MHBA_Auction_Items::fields();
 		$fields[ MHBA_Auction_Items::PACKAGE ]   = array( 'label' => __( 'Package', 'mhba-auction-tracker' ) );
 		$fields[ MHBA_Auction_Events::TAXONOMY ] = array( 'label' => __( 'Event', 'mhba-auction-tracker' ) );
 		$keys                                    = explode( ',', $flag );
@@ -285,7 +326,7 @@ class MHBA_Auction_Items_Admin {
 		echo '<div class="notice notice-error"><p>' . esc_html(
 			sprintf(
 				/* translators: %s: comma-separated field names, e.g. "Quantity, Estimated value". */
-				__( "These details weren't valid, so they weren't saved: %s. Quantity must be a whole number of 1 or more, estimated value an amount of 0 or more, and the Package one in the Item's Event. The other details were saved.", 'mhba-auction-tracker' ),
+				__( "These details weren't valid, so they weren't saved: %s. The description can't be blank, quantity must be a whole number of 1 or more, estimated value an amount of 0 or more, and the Package one in the Item's Event. The other details were saved.", 'mhba-auction-tracker' ),
 				implode( ', ', $labels )
 			)
 		) . '</p></div>';
