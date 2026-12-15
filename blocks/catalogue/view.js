@@ -1,6 +1,9 @@
 /**
  * The catalogue page, for Auction managers: which Event it's showing, the
- * Events panel (add one, choose the Current Event), and the Items list.
+ * Events panel (add one, choose the Current Event), and the Items list with
+ * the form that edits one. On a phone the form replaces the list; from 800 px
+ * they sit side by side. The open Item is in the URL (?item=ID), so the back
+ * button closes the form and an Item can be linked to.
  *
  * Plain JavaScript with no build step (see CODING_STANDARDS.md): React comes
  * from the copy WordPress loads (wp.element), and every request goes through
@@ -10,16 +13,17 @@
  */
 ( function ( wp ) {
 	const el = wp.element.createElement;
-	const { useState, useEffect, useMemo } = wp.element;
-	const __ = wp.i18n.__;
+	const { useState, useEffect, useLayoutEffect, useMemo, useRef } = wp.element;
+	const { __, _n } = wp.i18n;
 	const sprintf = wp.i18n.sprintf;
 
 	const ITEMS_ROUTE = '/wp/v2/mhba_auction_item';
+	const DONORS_ROUTE = '/wp/v2/mhba_auction_donor';
 	const EVENTS_ROUTE = '/wp/v2/mhba_auction_event';
 	const CURRENT_EVENT_ROUTE = '/mhba-auction/v1/current-event';
 	const FIELDS = [ 'id', 'title', 'meta', 'mhba_auction_donor_name', 'mhba_auction_package_label' ];
 	const PER_PAGE = 100; // The most the REST API returns at once.
-	// Every Item that isn't in the Trash: REST lists only published ones unless asked.
+	// Every record that isn't in the Trash: REST lists only published ones unless asked.
 	const STATUSES = 'publish,draft,pending,private';
 
 	const STATUS_LABELS = {
@@ -27,39 +31,82 @@
 		received: __( 'Received', 'mhba-auction-tracker' ),
 	};
 
+	// What Item intake calls each detail on the form: the keys its problems come back under.
+	const TITLE = 'title';
+	const DONOR = 'mhba_auction_donor';
+	const QUANTITY = 'mhba_auction_quantity';
+	const ESTIMATED_VALUE = 'mhba_auction_estimated_value';
+	const STATUS = 'mhba_auction_status';
+	const LOCATION = 'mhba_auction_location';
+	const FORM_KEYS = [ TITLE, DONOR, QUANTITY, ESTIMATED_VALUE, STATUS, LOCATION ];
+
+	// Sent when what's typed isn't one of the Donors, so Item intake refuses it. The
+	// text itself won't do: a typed number would be taken for a Donor's ID.
+	const NOT_A_DONOR = -1;
+
+	const NO_PROBLEMS = { fields: {}, form: '' };
+
 	const money = new Intl.NumberFormat( 'en-US', { style: 'currency', currency: 'USD' } );
 
 	/**
-	 * Every Item in the Event, 100 per request.
+	 * Every record on a catalogue route, 100 per request.
 	 *
-	 * @param {number} eventId The Event's term ID.
-	 * @return {Promise<Object[]>} The Items, by Item number.
+	 * @param {string} route The REST route.
+	 * @param {Object} args  Query args on top of the ones every list needs.
+	 * @return {Promise<Object[]>} The records as the REST API returns them.
 	 */
-	async function fetchItems( eventId ) {
-		const items = [];
+	async function fetchAll( route, args ) {
+		const records = [];
 		let page = 1;
 		let pages = 1;
 		do {
 			const response = await wp.apiFetch( {
-				path: wp.url.addQueryArgs( ITEMS_ROUTE, {
-					mhba_auction_event: eventId,
+				path: wp.url.addQueryArgs( route, {
 					context: 'edit',
 					status: STATUSES,
 					per_page: PER_PAGE,
 					page,
-					_fields: FIELDS.join( ',' ),
+					...args,
 				} ),
 				parse: false,
 			} );
 			pages = Number( response.headers.get( 'X-WP-TotalPages' ) ) || 1;
-			items.push( ...( await response.json() ).map( toRow ) );
+			records.push( ...( await response.json() ) );
 			page++;
 		} while ( page <= pages );
-		return items.sort( ( a, b ) => a.number - b.number );
+		return records;
 	}
 
 	/**
-	 * One REST Item as the list shows it.
+	 * Every Item in the Event.
+	 *
+	 * @param {number} eventId The Event's term ID.
+	 * @return {Promise<Object[]>} The Items' rows, by Item number.
+	 */
+	async function fetchItems( eventId ) {
+		const items = await fetchAll( ITEMS_ROUTE, { mhba_auction_event: eventId, _fields: FIELDS.join( ',' ) } );
+		return items.map( toRow ).sort( ( a, b ) => a.number - b.number );
+	}
+
+	/**
+	 * Every Donor, for the form's Donor box.
+	 *
+	 * @return {Promise<Object[]>} The Donors as { id, name, organisation }, by name.
+	 */
+	async function fetchDonors() {
+		const donors = await fetchAll( DONORS_ROUTE, { _fields: 'id,title,meta' } );
+		return donors
+			.map( ( d ) => ( {
+				id: d.id,
+				name: ( d.title && d.title.raw ) || '',
+				organisation: ( d.meta && d.meta.mhba_auction_organisation ) || '',
+			} ) )
+			.filter( ( d ) => d.name )
+			.sort( ( a, b ) => a.name.localeCompare( b.name ) );
+	}
+
+	/**
+	 * One REST Item as the list and the form show it.
 	 *
 	 * @param {Object} item The Item as the REST API returns it.
 	 */
@@ -69,10 +116,12 @@
 			id: item.id,
 			number: Number( meta.mhba_auction_item_number ) || 0,
 			title: ( item.title && item.title.raw ) || '',
+			donorId: Number( meta[ DONOR ] ) || 0,
 			donor: item.mhba_auction_donor_name || '',
-			value: Number( meta.mhba_auction_estimated_value ) || 0,
-			quantity: Number( meta.mhba_auction_quantity ) || 1,
-			status: meta.mhba_auction_status || 'pledged',
+			value: Number( meta[ ESTIMATED_VALUE ] ) || 0,
+			quantity: Number( meta[ QUANTITY ] ) || 1,
+			status: meta[ STATUS ] || 'pledged',
+			location: meta[ LOCATION ] || '',
 			packageLabel: item.mhba_auction_package_label || '',
 		};
 	}
@@ -98,28 +147,399 @@
 		);
 	}
 
-	function Row( { row } ) {
+	/**
+	 * The open Item's ID from the URL, or null for none.
+	 */
+	function selectedFromUrl() {
+		const id = Number( new URLSearchParams( window.location.search ).get( 'item' ) );
+		return id > 0 ? id : null;
+	}
+
+	/**
+	 * Whether this history entry's form was opened from the list, so closing
+	 * it can step back rather than add an entry.
+	 */
+	function openedFromList() {
+		return Boolean( window.history.state && window.history.state.fromList );
+	}
+
+	/**
+	 * Puts the open Item in the URL, so the back button and bookmarks work.
+	 *
+	 * @param {number|null} selected An Item's ID, or null.
+	 * @param {boolean}     replace  Replace this history entry rather than add one.
+	 * @param {boolean}     fromList The form was opened from the list (see openedFromList).
+	 */
+	function selectInUrl( selected, replace, fromList ) {
+		const url = new URL( window.location.href );
+		if ( selected === null ) {
+			url.searchParams.delete( 'item' );
+		} else {
+			url.searchParams.set( 'item', String( selected ) );
+		}
+		window.history[ replace ? 'replaceState' : 'pushState' ]( { item: selected, fromList }, '', url );
+	}
+
+	function isPhone() {
+		return window.matchMedia( '(max-width: 799px)' ).matches;
+	}
+
+	/**
+	 * A refused save as messages by field, plus one for the form as a whole,
+	 * shown by Save. Item intake names every field with a problem in data.params.
+	 *
+	 * @param {Object} error The error wp.apiFetch rejected with.
+	 * @return {{fields: Object, form: string}} Messages.
+	 */
+	function toProblems( error ) {
+		const params = ( error && error.data && error.data.params ) || {};
+		const fields = {};
+		const others = [];
+		Object.keys( params ).forEach( ( key ) => {
+			if ( FORM_KEYS.includes( key ) ) {
+				fields[ key ] = params[ key ];
+			} else {
+				others.push( params[ key ] );
+			}
+		} );
+		const count = Object.keys( fields ).length;
+		if ( count ) {
+			others.unshift(
+				sprintf(
+					/* translators: %d: how many details of the Item have a problem. */
+					_n( 'Not saved: %d detail above needs fixing.', 'Not saved: %d details above need fixing.', count, 'mhba-auction-tracker' ),
+					count
+				)
+			);
+		}
+		return {
+			fields,
+			form: others.join( ' ' ) || ( error && error.message ) || __( 'The Item could not be saved. Please try again.', 'mhba-auction-tracker' ),
+		};
+	}
+
+	/**
+	 * A row as the form's boxes hold it: text, as typed.
+	 *
+	 * @param {Object} row The Item's row.
+	 */
+	function toValues( row ) {
+		return {
+			[ TITLE ]: row.title,
+			// The Donor box's text, and the Donor it stands for: 0 once the text is changed.
+			[ DONOR ]: { id: row.donorId, text: row.donor },
+			[ QUANTITY ]: String( row.quantity ),
+			[ ESTIMATED_VALUE ]: Number.isInteger( row.value ) ? String( row.value ) : row.value.toFixed( 2 ),
+			[ STATUS ]: row.status,
+			[ LOCATION ]: row.location,
+		};
+	}
+
+	/**
+	 * The Donor ID to save for what's in the Donor box: the Donor picked, the
+	 * one Donor with exactly the name typed, or 0 (the Anonymous Donor) if empty.
+	 *
+	 * @param {{id: number, text: string}} value      The Donor box.
+	 * @param {Function}                   whenDonors Returns a promise of every Donor: Save can be tapped before they load.
+	 * @return {Promise<number>} The Donor's ID.
+	 */
+	async function donorToSave( value, whenDonors ) {
+		const typed = value.text.trim().toLowerCase();
+		if ( ! typed ) {
+			return 0;
+		}
+		if ( value.id ) {
+			return value.id;
+		}
+		const named = ( await whenDonors() ).filter( ( d ) => d.name.toLowerCase() === typed );
+		return named.length === 1 ? named[ 0 ].id : NOT_A_DONOR;
+	}
+
+	/**
+	 * The Donor box: type part of a name, then pick a Donor.
+	 *
+	 * @param {Object}                     props
+	 * @param {Object}                     props.input    Props for the text box from the form's field().
+	 * @param {{id: number, text: string}} props.value    The Donor picked and the text shown.
+	 * @param {Object[]|null}              props.donors   Every Donor, null while they load.
+	 * @param {Function}                   props.onChange Called with the new value.
+	 */
+	function DonorBox( { input, value, donors, onChange } ) {
+		const [ open, setOpen ] = useState( false );
+		const [ active, setActive ] = useState( -1 );
+		const listId = input.id + '-list';
+		// With a Donor picked, offer them all: the box is being opened to change it.
+		const typed = value.id ? '' : value.text.trim().toLowerCase();
+		const offered = ( donors || [] ).filter( ( d ) => ( d.name + ' ' + d.organisation ).toLowerCase().includes( typed ) );
+		const showing = open && offered.length > 0;
+
+		function show( isOpen ) {
+			setOpen( isOpen );
+			setActive( -1 );
+		}
+
+		function pick( donor ) {
+			onChange( { id: donor.id, text: donor.name } );
+			show( false );
+		}
+
+		function onKeyDown( e ) {
+			if ( e.key === 'ArrowDown' || e.key === 'ArrowUp' ) {
+				e.preventDefault();
+				if ( ! showing ) {
+					show( true );
+					return;
+				}
+				const next = active + ( e.key === 'ArrowDown' ? 1 : -1 );
+				setActive( Math.max( 0, Math.min( offered.length - 1, next ) ) );
+			} else if ( e.key === 'Enter' && showing && offered[ active ] ) {
+				e.preventDefault(); // Pick the Donor rather than save the form.
+				pick( offered[ active ] );
+			} else if ( e.key === 'Escape' && showing ) {
+				show( false );
+			}
+		}
+
+		return el(
+			'div',
+			{ className: 'mhba-auction-catalogue__donor' },
+			el( 'input', {
+				...input,
+				type: 'text',
+				role: 'combobox',
+				autoComplete: 'off',
+				'aria-autocomplete': 'list',
+				'aria-expanded': showing,
+				'aria-controls': listId,
+				'aria-activedescendant': showing && offered[ active ] ? listId + '-' + offered[ active ].id : undefined,
+				value: value.text,
+				onChange: ( e ) => {
+					onChange( { id: 0, text: e.target.value } );
+					show( true );
+				},
+				onClick: () => show( true ),
+				onBlur: () => show( false ),
+				onKeyDown,
+			} ),
+			showing &&
+				el(
+					'ul',
+					{ id: listId, className: 'mhba-auction-catalogue__donor-list', role: 'listbox', 'aria-label': __( 'Donors', 'mhba-auction-tracker' ) },
+					offered.map( ( donor, i ) =>
+						el(
+							'li',
+							{
+								key: donor.id,
+								id: listId + '-' + donor.id,
+								role: 'option',
+								'aria-selected': i === active,
+								ref: i === active ? ( node ) => node && node.scrollIntoView( { block: 'nearest' } ) : undefined,
+								// Keeps the focus in the box, which would otherwise close the list before the click lands.
+								onMouseDown: ( e ) => e.preventDefault(),
+								onClick: () => pick( donor ),
+							},
+							donor.name,
+							donor.organisation &&
+								donor.organisation !== donor.name &&
+								el( 'span', { className: 'mhba-auction-catalogue__hint' }, donor.organisation )
+						)
+					)
+				)
+		);
+	}
+
+	/**
+	 * The form for one Item.
+	 *
+	 * @param {Object}        props
+	 * @param {Object}        props.item        The Item's row.
+	 * @param {Object[]|null} props.donors      Every Donor, null while they load.
+	 * @param {string}        props.donorsError Why the Donors couldn't be loaded, if they couldn't.
+	 * @param {Function}      props.whenDonors  Returns a promise of every Donor.
+	 * @param {Function}      props.onSaved     Called with the saved Item's row.
+	 * @param {Function}      props.onClose     Called to go back to the list.
+	 */
+	function ItemForm( { item, donors, donorsError, whenDonors, onSaved, onClose } ) {
+		const [ values, setValues ] = useState( () => toValues( item ) );
+		const [ problems, setProblems ] = useState( NO_PROBLEMS );
+		const [ busy, setBusy ] = useState( false );
+		const [ saved, setSaved ] = useState( false );
+		const form = useRef( null );
+
+		// Save is at the bottom: take the person to the first field to fix, which may be out of view.
+		useEffect( () => {
+			const first = form.current.querySelector( '.has-problem' );
+			const control = first && first.querySelector( 'input, textarea, button' );
+			if ( control ) {
+				control.focus( { preventScroll: true } );
+				first.scrollIntoView( { block: 'center' } );
+			}
+		}, [ problems ] );
+
+		function changeField( key, value ) {
+			setValues( ( now ) => ( { ...now, [ key ]: value } ) );
+			setSaved( false );
+		}
+
+		function save( e ) {
+			e.preventDefault();
+			setBusy( true );
+			setSaved( false );
+			setProblems( NO_PROBLEMS );
+			donorToSave( values[ DONOR ], whenDonors )
+				.then( ( donorId ) =>
+					wp.apiFetch( {
+						path: wp.url.addQueryArgs( ITEMS_ROUTE + '/' + item.id, { context: 'edit', _fields: FIELDS.join( ',' ) } ),
+						method: 'POST',
+						data: {
+							[ TITLE ]: values[ TITLE ],
+							// As typed, so Item intake judges it and can say what's wrong.
+							meta: {
+								[ DONOR ]: donorId,
+								[ QUANTITY ]: values[ QUANTITY ].trim(),
+								[ ESTIMATED_VALUE ]: values[ ESTIMATED_VALUE ].trim(),
+								[ STATUS ]: values[ STATUS ],
+								[ LOCATION ]: values[ LOCATION ],
+							},
+						},
+					} )
+				)
+				.then( ( response ) => {
+					const row = toRow( response );
+					setValues( toValues( row ) );
+					setSaved( true );
+					onSaved( row );
+				} )
+				.catch( ( error ) => setProblems( toProblems( error ) ) )
+				.finally( () => setBusy( false ) );
+		}
+
+		/**
+		 * One labelled field, with its hint and its problem.
+		 *
+		 * @param {string}   key     The detail's key.
+		 * @param {string}   label   Its label.
+		 * @param {Function} control Makes the control from the props that tie it to the label, hint and problem.
+		 * @param {string}   hint    A line of help under the control, if any.
+		 */
+		function field( key, label, control, hint ) {
+			const id = 'mhba-auction-catalogue-' + key;
+			const problem = problems.fields[ key ];
+			const describedBy = [ hint && id + '-hint', problem && id + '-problem' ].filter( Boolean ).join( ' ' );
+			return el(
+				'div',
+				{ className: 'mhba-auction-catalogue__field' + ( problem ? ' has-problem' : '' ) },
+				el( 'label', { id: id + '-label', htmlFor: id }, label ),
+				control( { id, 'aria-invalid': problem ? 'true' : undefined, 'aria-describedby': describedBy || undefined } ),
+				problem && el( 'p', { id: id + '-problem', className: 'mhba-auction-catalogue__error', role: 'alert' }, problem ),
+				hint && el( 'p', { id: id + '-hint', className: 'mhba-auction-catalogue__hint' }, hint )
+			);
+		}
+
+		function box( key, tag, props ) {
+			return ( tied ) => el( tag, { ...tied, ...props, value: values[ key ], onChange: ( e ) => changeField( key, e.target.value ) } );
+		}
+
+		function statusButtons( { id, ...tied } ) {
+			return el(
+				'div',
+				{ ...tied, className: 'mhba-auction-catalogue__statuses', role: 'group', 'aria-labelledby': id + '-label' },
+				Object.entries( STATUS_LABELS ).map( ( [ status, label ], i ) =>
+					el(
+						'button',
+						{
+							key: status,
+							id: i === 0 ? id : undefined, // What the label points at.
+							type: 'button',
+							className: 'is-' + status,
+							'aria-pressed': values[ STATUS ] === status,
+							onClick: () => changeField( STATUS, status ),
+						},
+						label
+					)
+				)
+			);
+		}
+
+		return el(
+			'form',
+			// noValidate: Item intake checks every detail, and its messages show beside the fields.
+			{ ref: form, className: 'mhba-auction-catalogue__form', onSubmit: save, noValidate: true },
+			el(
+				'div',
+				{ className: 'mhba-auction-catalogue__form-head' },
+				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__back', onClick: onClose }, __( '← Items', 'mhba-auction-tracker' ) ),
+				el(
+					'h2',
+					{ className: 'mhba-auction-catalogue__form-title' },
+					item.number
+						? sprintf( /* translators: %d: the Item number. */ __( 'Item #%d', 'mhba-auction-tracker' ), item.number )
+						: __( 'Item', 'mhba-auction-tracker' )
+				)
+			),
+			field( TITLE, __( 'Description', 'mhba-auction-tracker' ), box( TITLE, 'textarea', { rows: 2 } ) ),
+			field(
+				DONOR,
+				__( 'Donor', 'mhba-auction-tracker' ),
+				( tied ) => el( DonorBox, { input: tied, value: values[ DONOR ], donors, onChange: ( value ) => changeField( DONOR, value ) } ),
+				donorsError || __( 'Type to find a Donor. Leave empty for the Anonymous Donor.', 'mhba-auction-tracker' )
+			),
+			el(
+				'div',
+				{ className: 'mhba-auction-catalogue__pair' },
+				// Text boxes, not number ones: those hand over nothing at all when what's typed isn't a number.
+				field( QUANTITY, __( 'Quantity', 'mhba-auction-tracker' ), box( QUANTITY, 'input', { type: 'text', inputMode: 'numeric' } ) ),
+				field(
+					ESTIMATED_VALUE,
+					__( 'Estimated value ($)', 'mhba-auction-tracker' ),
+					box( ESTIMATED_VALUE, 'input', { type: 'text', inputMode: 'decimal' } ),
+					__( 'For the whole quantity.', 'mhba-auction-tracker' )
+				)
+			),
+			field( STATUS, __( 'Pledged or Received', 'mhba-auction-tracker' ), statusButtons ),
+			field( LOCATION, __( 'Where the Item is now', 'mhba-auction-tracker' ), box( LOCATION, 'input', { type: 'text' } ) ),
+			// Just above Save, where the eye is after tapping it.
+			problems.form && el( 'p', { className: 'mhba-auction-catalogue__error', role: 'alert' }, problems.form ),
+			saved && el( 'p', { className: 'mhba-auction-catalogue__saved', role: 'status' }, __( 'Saved.', 'mhba-auction-tracker' ) ),
+			el(
+				'div',
+				{ className: 'mhba-auction-catalogue__actions' },
+				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__cancel', onClick: onClose }, saved ? __( 'Close', 'mhba-auction-tracker' ) : __( 'Cancel', 'mhba-auction-tracker' ) ),
+				el(
+					'button',
+					{ type: 'submit', className: 'mhba-auction-catalogue__save', disabled: busy },
+					busy ? __( 'Saving…', 'mhba-auction-tracker' ) : __( 'Save Item', 'mhba-auction-tracker' )
+				)
+			)
+		);
+	}
+
+	function Row( { row, open, onOpen } ) {
 		return el(
 			'li',
-			{ className: 'mhba-auction-catalogue__item' },
-			el( 'span', { className: 'mhba-auction-catalogue__number' }, row.number ? '#' + row.number : '–' ),
-			el( 'span', { className: 'mhba-auction-catalogue__title' }, row.title ),
-			el( 'span', { className: 'mhba-auction-catalogue__value' }, money.format( row.value ) ),
+			null,
 			el(
-				'span',
-				{ className: 'mhba-auction-catalogue__sub' },
+				'button',
+				{ type: 'button', className: 'mhba-auction-catalogue__item', 'aria-current': open ? 'true' : undefined, onClick: onOpen },
+				el( 'span', { className: 'mhba-auction-catalogue__number' }, row.number ? '#' + row.number : '–' ),
+				el( 'span', { className: 'mhba-auction-catalogue__title' }, row.title ),
+				el( 'span', { className: 'mhba-auction-catalogue__value' }, money.format( row.value ) ),
 				el(
 					'span',
-					null,
-					row.donor,
-					row.quantity > 1 ? ' · ' + sprintf( /* translators: %d: how many. */ __( 'qty %d', 'mhba-auction-tracker' ), row.quantity ) : ''
-				),
-				el(
-					'span',
-					{ className: 'mhba-auction-catalogue__status is-' + row.status },
-					STATUS_LABELS[ row.status ] || row.status
-				),
-				row.packageLabel && el( 'span', { className: 'mhba-auction-catalogue__package' }, row.packageLabel )
+					{ className: 'mhba-auction-catalogue__sub' },
+					el(
+						'span',
+						null,
+						row.donor,
+						row.quantity > 1 ? ' · ' + sprintf( /* translators: %d: how many. */ __( 'qty %d', 'mhba-auction-tracker' ), row.quantity ) : ''
+					),
+					el(
+						'span',
+						{ className: 'mhba-auction-catalogue__status is-' + row.status },
+						STATUS_LABELS[ row.status ] || row.status
+					),
+					row.packageLabel && el( 'span', { className: 'mhba-auction-catalogue__package' }, row.packageLabel )
+				)
 			)
 		);
 	}
@@ -251,6 +671,13 @@
 		// With no Current Event there is nothing else to do, so the panel starts open.
 		const [ panelOpen, setPanelOpen ] = useState( ! initial.id );
 
+		function changeEvent( next ) {
+			if ( next.id !== event.id ) {
+				selectInUrl( null, true, false ); // The open Item is in the Event being left.
+			}
+			setEvent( next );
+		}
+
 		return el(
 			'div',
 			{ className: 'mhba-auction-catalogue__screen' },
@@ -270,24 +697,112 @@
 					panelOpen ? __( 'Close Events', 'mhba-auction-tracker' ) : __( 'Change Event', 'mhba-auction-tracker' )
 				)
 			),
-			panelOpen && el( EventsPanel, { current: event, onChange: setEvent } ),
+			panelOpen && el( EventsPanel, { current: event, onChange: changeEvent } ),
 			event.id
 				? el( Catalogue, { key: event.id, eventId: event.id } )
 				: el( 'p', { className: 'mhba-auction-catalogue__message' }, __( 'Add an Event to start cataloguing.', 'mhba-auction-tracker' ) )
 		);
 	}
 
+	/**
+	 * One Event's Items: search, the list, and the open Item's form.
+	 *
+	 * @param {Object} props
+	 * @param {number} props.eventId The Event's term ID.
+	 */
 	function Catalogue( { eventId } ) {
 		const [ rows, setRows ] = useState( null );
 		const [ error, setError ] = useState( '' );
 		const [ query, setQuery ] = useState( '' );
 		const [ filter, setFilter ] = useState( 'all' );
+		const [ selected, setSelected ] = useState( selectedFromUrl );
+		// A fresh form each time one is opened, even for the same Item.
+		const [ formKey, setFormKey ] = useState( 0 );
+		// Set when ?item= named an Item that isn't in the list (deleted, in another Event, or a bad link).
+		const [ notFound, setNotFound ] = useState( false );
+		const [ donors, setDonors ] = useState( null );
+		const [ donorsError, setDonorsError ] = useState( '' );
+		const donorsLoading = useRef( null ); // The promise of the Donors, once asked for.
+		const detail = useRef( null );
+		const listScroll = useRef( null );
 
 		useEffect( () => {
 			fetchItems( eventId ).then( setRows, ( e ) =>
 				setError( ( e && e.message ) || __( 'The Items could not be loaded.', 'mhba-auction-tracker' ) )
 			);
 		}, [ eventId ] );
+
+		useEffect( () => {
+			const onPop = () => {
+				setSelected( selectedFromUrl() );
+				setNotFound( false );
+				setFormKey( ( k ) => k + 1 );
+			};
+			window.addEventListener( 'popstate', onPop );
+			return () => window.removeEventListener( 'popstate', onPop );
+		}, [] );
+
+		useEffect( () => {
+			if ( rows && selected !== null && ! rows.some( ( r ) => r.id === selected ) ) {
+				setSelected( null );
+				selectInUrl( null, true, false );
+				setNotFound( true );
+			}
+		}, [ rows, selected ] );
+
+		// The Donors are only for the form, so they load when the first one opens.
+		const formOpened = selected !== null;
+		useEffect( () => {
+			if ( formOpened && ! donorsLoading.current ) {
+				donorsLoading.current = fetchDonors().catch( () => {
+					setDonorsError( __( "The Donors could not be loaded, so you can't choose another one. Reload the page to try again.", 'mhba-auction-tracker' ) );
+					return [];
+				} );
+				donorsLoading.current.then( setDonors );
+			}
+		}, [ formOpened ] );
+
+		// On a phone the form replaces the list: start it at its top, and come back to the same place in the list.
+		useLayoutEffect( () => {
+			if ( ! isPhone() ) {
+				return;
+			}
+			if ( selected !== null && detail.current ) {
+				detail.current.scrollIntoView();
+			} else if ( selected === null && listScroll.current !== null ) {
+				window.scrollTo( 0, listScroll.current );
+			}
+		}, [ selected ] );
+
+		function openItem( id ) {
+			if ( selected === null ) {
+				listScroll.current = window.scrollY;
+			}
+			setSelected( id );
+			setFormKey( formKey + 1 );
+			setNotFound( false );
+			selectInUrl( id, false, selected === null );
+		}
+
+		/**
+		 * Back to the list. Opened from the list, that's one step back in the
+		 * history, so the browser's back button doesn't reopen the form;
+		 * opened from a link, the list replaces the form's history entry.
+		 */
+		function close() {
+			if ( openedFromList() ) {
+				window.history.back(); // popstate sets the selection.
+				return;
+			}
+			setSelected( null );
+			setNotFound( false );
+			selectInUrl( null, true, false );
+		}
+
+		// May land after another Item was opened: it only changes the list.
+		function saved( row ) {
+			setRows( ( current ) => current.map( ( r ) => ( r.id === row.id ? row : r ) ) );
+		}
 
 		const counts = useMemo( () => {
 			const all = rows || [];
@@ -309,6 +824,8 @@
 		const shown = rows.filter( ( r ) => ( filter === 'all' || r.status === filter ) && matches( r, q ) );
 		const chips = [ [ 'all', __( 'All', 'mhba-auction-tracker' ) ], ...Object.entries( STATUS_LABELS ) ];
 
+		const item = rows.find( ( r ) => r.id === selected );
+
 		let empty = null;
 		if ( ! rows.length ) {
 			empty = __( 'No Items in this Event yet.', 'mhba-auction-tracker' );
@@ -318,7 +835,7 @@
 
 		return el(
 			'div',
-			{ className: 'mhba-auction-catalogue__layout' },
+			{ className: 'mhba-auction-catalogue__layout' + ( item ? ' is-form-open' : '' ) },
 			el(
 				'div',
 				{ className: 'mhba-auction-catalogue__list-side' },
@@ -343,19 +860,26 @@
 						)
 					)
 				),
+				notFound &&
+					el(
+						'p',
+						{ className: 'mhba-auction-catalogue__error', role: 'alert' },
+						__( "That Item isn't in this Event. It may have been deleted.", 'mhba-auction-tracker' )
+					),
 				empty
 					? el( 'p', { className: 'mhba-auction-catalogue__message' }, empty )
 					: el(
 						'ul',
 						{ className: 'mhba-auction-catalogue__items' },
-						shown.map( ( row ) => el( Row, { key: row.id, row } ) )
+						shown.map( ( row ) => el( Row, { key: row.id, row, open: row.id === selected, onOpen: () => openItem( row.id ) } ) )
 					)
 			),
-			// The Item form goes here on a laptop (next ticket).
 			el(
 				'div',
-				{ className: 'mhba-auction-catalogue__detail' },
-				el( 'p', null, __( 'Item details will show here.', 'mhba-auction-tracker' ) )
+				{ ref: detail, className: 'mhba-auction-catalogue__detail' },
+				item
+					? el( ItemForm, { key: formKey, item, donors, donorsError, whenDonors: () => donorsLoading.current, onSaved: saved, onClose: close } )
+					: el( 'p', { className: 'mhba-auction-catalogue__message' }, __( 'Choose an Item to edit.', 'mhba-auction-tracker' ) )
 			)
 		);
 	}

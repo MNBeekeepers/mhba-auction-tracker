@@ -8,5 +8,5 @@
 
 return array(
 	'dependencies' => array( 'wp-api-fetch', 'wp-element', 'wp-html-entities', 'wp-i18n', 'wp-url' ),
-	'version'      => '0.2.1',
+	'version'      => '0.3.0',
 );

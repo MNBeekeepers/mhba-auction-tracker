@@ -12,6 +12,9 @@ class MHBA_Auction_Items {
 
 	const POST_TYPE = 'mhba_auction_item';
 
+	/** The Item's one text, its description: stored as the post title, and named as REST names it. */
+	const DESCRIPTION = 'title';
+
 	const DONOR           = 'mhba_auction_donor';
 	const QUANTITY        = 'mhba_auction_quantity';
 	const ESTIMATED_VALUE = 'mhba_auction_estimated_value';
@@ -330,6 +333,11 @@ class MHBA_Auction_Items {
 	public static function reject_invalid_request( $prepared_post, $request ) {
 		$item_id = (int) ( $prepared_post->ID ?? 0 );
 		$details = is_array( $request['meta'] ) ? $request['meta'] : array();
+		$title   = $request['title'];
+		$title   = is_array( $title ) ? ( $title['raw'] ?? null ) : $title; // Core takes text or { raw: text }.
+		if ( null !== $title ) {
+			$details = array( self::DESCRIPTION => $title ) + $details; // First, as on the form.
+		}
 		if ( null !== $request[ MHBA_Auction_Events::TAXONOMY ] ) {
 			$details[ MHBA_Auction_Events::TAXONOMY ] = $request[ MHBA_Auction_Events::TAXONOMY ];
 		}
@@ -362,8 +370,17 @@ class MHBA_Auction_Items {
 		if ( self::POST_TYPE !== ( $data['post_type'] ?? '' ) || ! isset( $unsanitized_postarr['post_title'] ) ) {
 			return $data;
 		}
-		$data['post_title'] = wp_slash( sanitize_text_field( wp_unslash( (string) $unsanitized_postarr['post_title'] ) ) );
+		$data['post_title'] = wp_slash( self::plain_description( wp_unslash( (string) $unsanitized_postarr['post_title'] ) ) );
 		return $data;
+	}
+
+	/**
+	 * A description as it's stored: one line of plain text.
+	 *
+	 * @param string $description The description as typed (unslashed).
+	 */
+	public static function plain_description( string $description ): string {
+		return sanitize_text_field( $description );
 	}
 
 	/**

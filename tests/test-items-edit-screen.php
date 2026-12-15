@@ -129,18 +129,55 @@ class Test_MHBA_Auction_Items_Edit_Screen extends WP_UnitTestCase {
 		$this->assertStringContainsString( MHBA_Auction_Items_Admin::INVALID_ARG . '=', $redirect );
 	}
 
+	public function test_a_blank_description_keeps_the_old_one_saves_the_rest_and_is_named_in_the_notice() {
+		$this->submit_edit_form( array( 'post_title' => 'Brød & Honning' ) + $this->valid_fields() );
+
+		$this->submit_edit_form(
+			array(
+				'post_title'                 => ' ',
+				MHBA_Auction_Items::QUANTITY => '3',
+			) + $this->valid_fields()
+		);
+
+		$this->assertSame( 'Brød & Honning', get_post( $this->item_id )->post_title );
+		$this->assertSame( '3', $this->meta( MHBA_Auction_Items::QUANTITY ) );
+		$this->assertStringContainsString( 'saved: Description.', $this->notice_after_redirect() );
+	}
+
+	public function test_a_new_item_with_a_blank_description_is_not_added_to_the_catalogue_until_it_has_one() {
+		$this->submit_edit_form( array( 'post_title' => '' ) + $this->valid_fields() );
+
+		$this->assertSame( 'auto-draft', get_post_status( $this->item_id ) );
+		$this->assertSame( '0', $this->meta( MHBA_Auction_Items::NUMBER ) );
+		$this->assertStringContainsString( 'saved: Description.', $this->notice_after_redirect() );
+		// Core would say "Item saved." beside it.
+		$this->assertStringNotContainsString( 'message=', apply_filters( 'redirect_post_location', 'post.php?message=6' ) );
+
+		$this->submit_edit_form( $this->valid_fields() );
+
+		$this->assertSame( 'publish', get_post_status( $this->item_id ) );
+		$this->assertSame( 'Jar of honey', get_post( $this->item_id )->post_title );
+		$this->assertSame( '1', $this->meta( MHBA_Auction_Items::NUMBER ) );
+	}
+
+	/**
+	 * The notice on the screen post.php redirects to after a save.
+	 */
+	private function notice_after_redirect(): string {
+		$query = wp_parse_args( wp_parse_url( apply_filters( 'redirect_post_location', 'post.php' ), PHP_URL_QUERY ) );
+		$_GET[ MHBA_Auction_Items_Admin::INVALID_ARG ] = $query[ MHBA_Auction_Items_Admin::INVALID_ARG ] ?? '';
+		set_current_screen( 'edit-' . MHBA_Auction_Items::POST_TYPE );
+		ob_start();
+		MHBA_Auction_Items_Admin::invalid_details_notice();
+		unset( $_GET[ MHBA_Auction_Items_Admin::INVALID_ARG ] );
+		return (string) ob_get_clean();
+	}
+
 	public function test_an_event_that_does_not_exist_is_not_saved_and_is_named_in_the_notice() {
 		$this->submit_edit_form( $this->valid_fields() + array( MHBA_Auction_Items_Admin::EVENT_FIELD => '999999' ) );
 
 		$this->assertSame( $this->current_event, MHBA_Auction_Items::event_id( $this->item_id ) );
-		$_GET[ MHBA_Auction_Items_Admin::INVALID_ARG ] = wp_parse_args( wp_parse_url( apply_filters( 'redirect_post_location', 'post.php' ), PHP_URL_QUERY ) )[ MHBA_Auction_Items_Admin::INVALID_ARG ];
-		set_current_screen( 'edit-' . MHBA_Auction_Items::POST_TYPE );
-		ob_start();
-		MHBA_Auction_Items_Admin::invalid_details_notice();
-		$notice = (string) ob_get_clean();
-		unset( $_GET[ MHBA_Auction_Items_Admin::INVALID_ARG ] );
-
-		$this->assertStringContainsString( 'saved: Event.', $notice );
+		$this->assertStringContainsString( 'saved: Event.', $this->notice_after_redirect() );
 	}
 
 	public function test_an_item_saved_with_no_donor_gets_the_anonymous_donor() {

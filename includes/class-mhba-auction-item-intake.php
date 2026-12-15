@@ -17,15 +17,20 @@ class MHBA_Auction_Item_Intake {
 	 * means the Item can be saved.
 	 *
 	 * Only the details sent are checked, so an existing Item can be changed
-	 * one detail at a time. The Event goes in under the Events taxonomy name
+	 * one detail at a time. A new Item must also come with its description,
+	 * the one detail with nothing to fall back on. The Event goes in under the Events taxonomy name
 	 * (as REST sends it); none means the Current Event for a new Item and
 	 * the Item's own Event for an existing one.
 	 *
-	 * @param array<string, mixed> $details Submitted details keyed by their stored names (MHBA_Auction_Items::fields() keys, the Event and the Package).
+	 * @param array<string, mixed> $details Submitted details keyed by their stored names (MHBA_Auction_Items::DESCRIPTION, the fields() keys, the Event and the Package).
 	 * @param int                  $item_id The Item being changed, 0 for a new one.
 	 * @return array<string, string> Problem messages keyed by field.
 	 */
 	public static function problems( array $details, int $item_id = 0 ): array {
+		if ( ! $item_id ) {
+			$details += array( MHBA_Auction_Items::DESCRIPTION => '' );
+		}
+
 		$problems = array();
 		foreach ( $details as $key => $value ) {
 			$problem = self::invalid_detail( (string) $key, $value );
@@ -48,11 +53,16 @@ class MHBA_Auction_Item_Intake {
 	/**
 	 * Why a value isn't valid for one Item detail, or null if it is.
 	 *
-	 * @param string $key   Meta key, one of MHBA_Auction_Items::fields().
+	 * @param string $key   The detail's stored name, as problems() takes it.
 	 * @param mixed  $value The submitted value.
 	 */
 	private static function invalid_detail( string $key, $value ): ?string {
 		switch ( $key ) {
+			case MHBA_Auction_Items::DESCRIPTION:
+				// Blank is judged on what would be stored, so markup alone counts as blank, as do spaces of any kind.
+				return is_string( $value ) && preg_match( '/[^\p{Z}\p{C}]/u', MHBA_Auction_Items::plain_description( $value ) )
+					? null
+					: __( 'Please describe the Item.', 'mhba-auction-tracker' );
 			case MHBA_Auction_Items::DONOR:
 				if ( in_array( $value, array( null, '', 0, '0' ), true ) ) {
 					return null; // No Donor: the Item gets the Anonymous Donor once saved.
