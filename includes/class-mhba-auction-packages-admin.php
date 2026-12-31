@@ -20,11 +20,16 @@ class MHBA_Auction_Packages_Admin {
 	/** List column: whether the Package can be sold in parts. */
 	const SOLD_IN_PARTS_COLUMN = 'mhba_auction_sold_in_parts';
 
+	/** Redirect flag: the title sent was blank, so the old one was kept. */
+	const BLANK_TITLE_ARG = 'mhba_auction_blank_title';
+
 	public static function init(): void {
 		$type = MHBA_Auction_Packages::POST_TYPE;
 		add_filter( 'use_block_editor_for_post_type', array( __CLASS__, 'use_classic_editor' ), 10, 2 );
 		add_filter( 'enter_title_here', array( __CLASS__, 'title_placeholder' ), 10, 2 );
 		add_action( 'add_meta_boxes_' . $type, array( __CLASS__, 'add_meta_boxes' ) );
+		add_filter( 'wp_insert_post_data', array( __CLASS__, 'keep_title_if_blank' ), 20, 3 );
+		add_action( 'admin_notices', array( __CLASS__, 'blank_title_notice' ) );
 		add_filter( 'post_updated_messages', array( __CLASS__, 'updated_messages' ) );
 		add_filter( 'manage_' . $type . '_posts_columns', array( __CLASS__, 'columns' ) );
 		add_action( 'manage_' . $type . '_posts_custom_column', array( __CLASS__, 'render_column' ), 10, 2 );
@@ -47,6 +52,43 @@ class MHBA_Auction_Packages_Admin {
 	 */
 	public static function title_placeholder( $placeholder, $post ): string {
 		return MHBA_Auction_Packages::POST_TYPE === $post->post_type ? __( 'Package title', 'mhba-auction-tracker' ) : (string) $placeholder;
+	}
+
+	/**
+	 * When the title sent is refused, keep the one the Package has: core
+	 * saves whatever the edit screen or Quick Edit sends. REST refuses the
+	 * whole request before it gets here.
+	 *
+	 * @param array<string, mixed> $data                Slashed post data about to be saved.
+	 * @param array<string, mixed> $postarr             Slashed, sanitised post data.
+	 * @param array<string, mixed> $unsanitized_postarr Slashed post data as submitted.
+	 * @return array<string, mixed>
+	 */
+	public static function keep_title_if_blank( $data, $postarr, $unsanitized_postarr ): array {
+		$package_id = (int) ( $postarr['ID'] ?? 0 );
+		if ( MHBA_Auction_Packages::POST_TYPE !== ( $data['post_type'] ?? '' ) || ! $package_id || ! isset( $unsanitized_postarr['post_title'] ) ) {
+			return $data;
+		}
+		$package = get_post( $package_id );
+		if ( ! $package || null === MHBA_Auction_Packages::invalid_title( wp_unslash( $unsanitized_postarr['post_title'] ) ) ) {
+			return $data;
+		}
+		$data['post_title'] = wp_slash( $package->post_title );
+		add_filter( 'redirect_post_location', array( __CLASS__, 'flag_blank_title' ) );
+		return $data;
+	}
+
+	public static function flag_blank_title( string $location ): string {
+		return add_query_arg( self::BLANK_TITLE_ARG, 1, $location );
+	}
+
+	public static function blank_title_notice(): void {
+		$screen = get_current_screen();
+		// A display-only flag set by our own redirect: nothing is changed, so no nonce.
+		if ( ! $screen || MHBA_Auction_Packages::POST_TYPE !== $screen->post_type || ! isset( $_GET[ self::BLANK_TITLE_ARG ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+		echo '<div class="notice notice-error"><p>' . esc_html( (string) MHBA_Auction_Packages::invalid_title( '' ) ) . ' ' . esc_html__( 'The old title was kept.', 'mhba-auction-tracker' ) . '</p></div>';
 	}
 
 	public static function add_meta_boxes(): void {

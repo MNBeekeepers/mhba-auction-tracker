@@ -64,6 +64,8 @@ class Test_MHBA_Auction_Item_Intake extends WP_UnitTestCase {
 			'status not pledged/received' => array( MHBA_Auction_Items::STATUS, 'sold' ),
 			'no such donor'               => array( MHBA_Auction_Items::DONOR, 999999 ),
 			'donor not a number'          => array( MHBA_Auction_Items::DONOR, 'Example Apiary' ),
+			'no such photo'               => array( MHBA_Auction_Items::PHOTO, 999999 ),
+			'photo not a number'          => array( MHBA_Auction_Items::PHOTO, 'photo.jpg' ),
 		);
 	}
 

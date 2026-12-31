@@ -1,0 +1,113 @@
+/*
+ * Packages on the catalogue page: the Packages view and the Item form's
+ * Package choice (packages.js). Colours are the tokens set in style.css.
+ */
+.mhba-auction-packages,
+.mhba-auction-packages__items {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mhba-auction-packages {
+	display: grid;
+	gap: 12px;
+}
+
+.mhba-auction-packages__package {
+	min-width: 0;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: var(--mhba-auction-radius);
+	background: var(--mhba-auction-surface);
+	overflow: hidden;
+}
+
+/* The number and the value on one line, then the title and its button. */
+.mhba-auction-packages__head {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 4px 12px;
+	padding: 12px;
+}
+
+.mhba-auction-packages__head .mhba-auction-catalogue__value {
+	font-weight: 600;
+	text-align: end;
+}
+
+.mhba-auction-packages__title {
+	margin: 0;
+	font-size: 1.0625rem;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.mhba-auction-packages__rename {
+	min-height: 44px;
+	padding: 6px 14px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+	background: var(--mhba-auction-surface);
+	color: inherit;
+	font: inherit;
+	font-size: 0.875rem;
+	cursor: pointer;
+}
+
+.mhba-auction-packages__form {
+	grid-column: 1 / -1;
+	display: grid;
+	gap: 8px;
+}
+
+.mhba-auction-packages__form input,
+.mhba-auction-catalogue__field select {
+	width: 100%;
+	min-width: 0;
+	min-height: 48px;
+	padding: 12px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+	background-color: var(--mhba-auction-surface);
+	color: inherit;
+	font: inherit;
+	font-size: 1rem; /* 16px stops iOS zooming in on focus. */
+}
+
+.mhba-auction-packages__form input[aria-invalid="true"],
+.mhba-auction-catalogue__field.has-problem select {
+	border-color: var(--mhba-auction-problem);
+}
+
+.mhba-auction-packages__items button {
+	display: grid;
+	grid-template-columns: 3em minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-height: 48px;
+	padding: 8px 12px;
+	border: 0;
+	border-top: 1px solid var(--mhba-auction-line);
+	border-radius: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 0.9375rem;
+	text-align: start;
+	cursor: pointer;
+}
+
+/* In the Items list the number spans two rows; here there's one. */
+.mhba-auction-packages__items .mhba-auction-catalogue__number {
+	grid-row: auto;
+}
+
+.mhba-auction-packages__items button[aria-current="true"] {
+	background: var(--mhba-auction-accent-soft);
+}
+
+.mhba-auction-packages__item-title {
+	overflow-wrap: anywhere;
+}

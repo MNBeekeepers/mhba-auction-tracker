@@ -20,19 +20,28 @@ class MHBA_Auction_Catalogue_Block extends MHBA_Auction_Page_Block {
 	/** Script handle of the import section (import.js), which view.js depends on. */
 	const IMPORT_SCRIPT = 'mhba-auction-catalogue-import';
 
+	/** Script handle of the Packages view and choice (packages.js), which view.js depends on. */
+	const PACKAGES_SCRIPT = 'mhba-auction-catalogue-packages';
+
 	/**
-	 * Registers import.js too; it loads with view.js, so for managers only.
+	 * Registers import.js and packages.js too; they load with view.js, so for managers only.
 	 */
 	public static function register_script(): void {
-		$asset = require MHBA_AUCTION_DIR . 'blocks/' . self::AREA . '/import.asset.php';
-		wp_register_script(
-			self::IMPORT_SCRIPT,
-			plugins_url( 'blocks/' . self::AREA . '/import.js', MHBA_AUCTION_FILE ),
-			$asset['dependencies'],
-			$asset['version'],
-			array( 'in_footer' => true )
+		$parts = array(
+			'import'   => self::IMPORT_SCRIPT,
+			'packages' => self::PACKAGES_SCRIPT,
 		);
-		wp_set_script_translations( self::IMPORT_SCRIPT, 'mhba-auction-tracker' );
+		foreach ( $parts as $file => $handle ) {
+			$asset = require MHBA_AUCTION_DIR . 'blocks/' . self::AREA . '/' . $file . '.asset.php';
+			wp_register_script(
+				$handle,
+				plugins_url( 'blocks/' . self::AREA . '/' . $file . '.js', MHBA_AUCTION_FILE ),
+				$asset['dependencies'],
+				$asset['version'],
+				array( 'in_footer' => true )
+			);
+			wp_set_script_translations( $handle, 'mhba-auction-tracker' );
+		}
 		parent::register_script();
 	}
 

@@ -3,7 +3,8 @@
  * Events panel (add one, choose the Current Event), and the Items list with
  * the form that edits one. On a phone the form replaces the list; from 800 px
  * they sit side by side. The open Item is in the URL (?item=ID), so the back
- * button closes the form and an Item can be linked to.
+ * button closes the form and an Item can be linked to. The Packages view
+ * (?view=packages, in packages.js) takes the list's place.
  *
  * Plain JavaScript with no build step (see CODING_STANDARDS.md): React comes
  * from the copy WordPress loads (wp.element), and every request goes through
@@ -16,12 +17,14 @@
 	const { useState, useEffect, useLayoutEffect, useMemo, useRef } = wp.element;
 	const { __, _n } = wp.i18n;
 	const sprintf = wp.i18n.sprintf;
+	const { usePackages, packageToSave, packageHint, PackageChoice, PackagesView } = window.mhbaAuction; // From packages.js.
 
 	const ITEMS_ROUTE = '/wp/v2/mhba_auction_item';
 	const DONORS_ROUTE = '/wp/v2/mhba_auction_donor';
+	const MEDIA_ROUTE = '/wp/v2/media';
 	const EVENTS_ROUTE = '/wp/v2/mhba_auction_event';
 	const CURRENT_EVENT_ROUTE = '/mhba-auction/v1/current-event';
-	const FIELDS = [ 'id', 'title', 'meta', 'mhba_auction_donor_name', 'mhba_auction_package_label' ];
+	const FIELDS = [ 'id', 'title', 'meta', 'featured_media', 'mhba_auction_donor_name', 'mhba_auction_package_label', 'mhba_auction_photo' ];
 	const PER_PAGE = 100; // The most the REST API returns at once.
 	// Every record that isn't in the Trash: REST lists only published ones unless asked.
 	const STATUSES = 'publish,draft,pending,private';
@@ -38,7 +41,9 @@
 	const ESTIMATED_VALUE = 'mhba_auction_estimated_value';
 	const STATUS = 'mhba_auction_status';
 	const LOCATION = 'mhba_auction_location';
-	const FORM_KEYS = [ TITLE, DONOR, QUANTITY, ESTIMATED_VALUE, STATUS, LOCATION ];
+	const PHOTO = 'featured_media';
+	const PACKAGE = 'mhba_auction_package';
+	const FORM_KEYS = [ TITLE, PHOTO, DONOR, QUANTITY, ESTIMATED_VALUE, STATUS, LOCATION, PACKAGE ];
 
 	// Sent when what's typed isn't one of the Donors, so Item intake refuses it. The
 	// text itself won't do: a typed number would be taken for a Donor's ID.
@@ -48,9 +53,18 @@
 	// the Donor by this name when it saves the Item.
 	const NEW_DONOR_NAME = 'mhba_auction_new_donor_name';
 
+	// The most pixels a photo keeps on its long side, so a phone's photo uploads quickly.
+	const PHOTO_SIZE = 2000;
+
 	// The open "Item" while a new one is being added, in the URL as ?item=new.
 	const NEW_ITEM = 'new';
-	const BLANK_ROW = { id: 0, number: 0, title: '', donorId: 0, donor: '', value: 0, quantity: 1, status: 'pledged', location: '', packageLabel: '' };
+	const BLANK_ROW = { id: 0, number: 0, title: '', donorId: 0, donor: '', value: 0, quantity: 1, status: 'pledged', location: '', packageId: 0, packageLabel: '', photoId: 0, photoThumbnail: '', photoUrl: '' };
+
+	// What the list side shows, in the URL as ?view=packages; Items without it.
+	const VIEWS = {
+		items: __( 'Items', 'mhba-auction-tracker' ),
+		packages: __( 'Packages', 'mhba-auction-tracker' ),
+	};
 
 	const NO_PROBLEMS = { fields: {}, form: '' };
 
@@ -120,6 +134,7 @@
 	 */
 	function toRow( item ) {
 		const meta = item.meta || {};
+		const photo = item.mhba_auction_photo || {};
 		return {
 			id: item.id,
 			number: Number( meta.mhba_auction_item_number ) || 0,
@@ -130,7 +145,11 @@
 			quantity: Number( meta[ QUANTITY ] ) || 1,
 			status: meta[ STATUS ] || 'pledged',
 			location: meta[ LOCATION ] || '',
+			packageId: Number( meta[ PACKAGE ] ) || 0,
 			packageLabel: item.mhba_auction_package_label || '',
+			photoId: item.featured_media || 0,
+			photoThumbnail: photo.thumbnail || '',
+			photoUrl: photo.medium || '',
 		};
 	}
 
@@ -168,6 +187,13 @@
 	}
 
 	/**
+	 * The view the URL asks for, a key of VIEWS.
+	 */
+	function viewFromUrl() {
+		return new URLSearchParams( window.location.search ).get( 'view' ) === 'packages' ? 'packages' : 'items';
+	}
+
+	/**
 	 * Whether this history entry's form was opened from the list, so closing
 	 * it can step back rather than add an entry.
 	 */
@@ -194,6 +220,10 @@
 
 	function isPhone() {
 		return window.matchMedia( '(max-width: 799px)' ).matches;
+	}
+
+	function isTouch() {
+		return window.matchMedia( '(pointer: coarse)' ).matches;
 	}
 
 	/**
@@ -231,6 +261,81 @@
 	}
 
 	/**
+	 * The same for a photo that couldn't be saved after the Item's other details were.
+	 *
+	 * @param {Object} error The error wp.apiFetch rejected with.
+	 * @return {{fields: Object, form: string}} Messages.
+	 */
+	function toPhotoProblems( error ) {
+		return {
+			fields: { [ PHOTO ]: ( error && error.message ) || __( 'The photo could not be saved.', 'mhba-auction-tracker' ) },
+			form: __( 'The Item was saved, but its photo was not. Save again to retry the photo.', 'mhba-auction-tracker' ),
+		};
+	}
+
+	/**
+	 * Saves an Item's details.
+	 *
+	 * @param {number} id   The Item, 0 to add one.
+	 * @param {Object} data The details to save, as the REST API takes them.
+	 * @return {Promise<Object>} The saved Item's row.
+	 */
+	async function saveItem( id, data ) {
+		return toRow(
+			await wp.apiFetch( {
+				path: wp.url.addQueryArgs( ITEMS_ROUTE + ( id ? '/' + id : '' ), { context: 'edit', _fields: FIELDS.join( ',' ) } ),
+				method: 'POST',
+				data,
+			} )
+		);
+	}
+
+	/**
+	 * Adds a photo to the Media Library.
+	 *
+	 * @param {File} file The photo, from toUploadablePhoto().
+	 * @return {Promise<number>} Its ID there.
+	 */
+	async function uploadPhoto( file ) {
+		const body = new window.FormData();
+		body.append( 'file', file );
+		return ( await wp.apiFetch( { path: MEDIA_ROUTE, method: 'POST', body } ) ).id;
+	}
+
+	/**
+	 * A picked photo as it's uploaded: a JPEG of at most PHOTO_SIZE on its
+	 * long side, the right way up. Redrawing it also drops what the phone
+	 * stored in the file, such as where it was taken.
+	 *
+	 * @param {File} file The file picked.
+	 * @return {Promise<File>} The JPEG. Rejects if the browser can't read the file as an image.
+	 */
+	async function toUploadablePhoto( file ) {
+		const url = URL.createObjectURL( file );
+		try {
+			const image = new window.Image();
+			image.src = url;
+			await image.decode();
+			const { naturalWidth, naturalHeight } = image; // As shown, so already turned the right way up.
+			const scale = Math.min( 1, PHOTO_SIZE / Math.max( naturalWidth, naturalHeight ) );
+			const canvas = document.createElement( 'canvas' );
+			canvas.width = Math.max( 1, Math.round( naturalWidth * scale ) );
+			canvas.height = Math.max( 1, Math.round( naturalHeight * scale ) );
+			const context = canvas.getContext( '2d' );
+			context.fillStyle = '#fff'; // A JPEG has no transparency: without this it turns black.
+			context.fillRect( 0, 0, canvas.width, canvas.height );
+			context.drawImage( image, 0, 0, canvas.width, canvas.height );
+			const jpeg = await new Promise( ( resolve ) => canvas.toBlob( resolve, 'image/jpeg', 0.85 ) );
+			if ( ! jpeg ) {
+				throw new Error( 'The browser could not make a JPEG.' );
+			}
+			return new window.File( [ jpeg ], ( file.name.replace( /\.[^.]*$/, '' ) || 'photo' ) + '.jpg', { type: 'image/jpeg' } );
+		} finally {
+			URL.revokeObjectURL( url );
+		}
+	}
+
+	/**
 	 * A row as the form's boxes hold it: text, as typed.
 	 *
 	 * @param {Object} row The Item's row.
@@ -238,12 +343,16 @@
 	function toValues( row ) {
 		return {
 			[ TITLE ]: row.title,
+			// The photo shown, plus the file to upload on Save if it was only just picked.
+			[ PHOTO ]: { id: row.photoId, url: row.photoUrl, file: null },
 			// The Donor box's text, and the Donor it stands for: 0 once the text is changed.
 			[ DONOR ]: { id: row.donorId, text: row.donor },
 			[ QUANTITY ]: String( row.quantity ),
 			[ ESTIMATED_VALUE ]: Number.isInteger( row.value ) ? String( row.value ) : row.value.toFixed( 2 ),
 			[ STATUS ]: row.status,
 			[ LOCATION ]: row.location,
+			// The Package chosen, null until one is: the Item stays where it is.
+			[ PACKAGE ]: null,
 		};
 	}
 
@@ -393,20 +502,26 @@
 	 * @param {Object[]|null} props.donors      Every Donor, null while they load.
 	 * @param {string}        props.donorsError Why the Donors couldn't be loaded, if they couldn't.
 	 * @param {Function}      props.whenDonors  Returns a promise of every Donor.
+	 * @param {Object}        props.packages    The Event's Packages, from usePackages().
+	 * @param {string}        props.backLabel   What closing the form goes back to.
 	 * @param {Function}      props.onSaved     Called with the saved Item's row.
 	 * @param {Function}      props.onClose     Called to go back to the list.
 	 */
-	function ItemForm( { item, donors, donorsError, whenDonors, onSaved, onClose } ) {
+	function ItemForm( { item, donors, donorsError, whenDonors, packages, backLabel, onSaved, onClose } ) {
 		const [ values, setValues ] = useState( () => toValues( item ) );
 		const [ problems, setProblems ] = useState( NO_PROBLEMS );
 		const [ busy, setBusy ] = useState( false );
 		const [ saved, setSaved ] = useState( false );
+		const [ readingPhoto, setReadingPhoto ] = useState( false );
 		const form = useRef( null );
+		const photoInput = useRef( null );
+		const cameraInput = useRef( null );
+		const photo = values[ PHOTO ];
 
 		// Save is at the bottom: take the person to the first field to fix, which may be out of view.
 		useEffect( () => {
 			const first = form.current.querySelector( '.has-problem' );
-			const control = first && first.querySelector( 'input, textarea, button' );
+			const control = first && first.querySelector( 'input, textarea, select, button' );
 			if ( control ) {
 				control.focus( { preventScroll: true } );
 				first.scrollIntoView( { block: 'center' } );
@@ -418,39 +533,99 @@
 			setSaved( false );
 		}
 
-		function save( e ) {
+		// Frees the preview of a picked photo once it's no longer shown.
+		useEffect(
+			() => () => {
+				if ( photo.url.startsWith( 'blob:' ) ) {
+					URL.revokeObjectURL( photo.url );
+				}
+			},
+			[ photo.url ]
+		);
+
+		function pickPhoto( e ) {
+			const picked = e.target.files[ 0 ];
+			e.target.value = ''; // So picking the same file again counts as a change.
+			if ( ! picked ) {
+				return;
+			}
+			setReadingPhoto( true );
+			toUploadablePhoto( picked )
+				.then(
+					( file ) => {
+						changeField( PHOTO, { id: 0, url: URL.createObjectURL( file ), file } );
+						return undefined;
+					},
+					() => __( "That file couldn't be opened as a photo. Please choose a JPEG or PNG.", 'mhba-auction-tracker' )
+				)
+				.then( ( problem ) =>
+					setProblems( ( now ) => ( problem || now.fields[ PHOTO ] ? { ...now, fields: { ...now.fields, [ PHOTO ]: problem } } : now ) )
+				)
+				.finally( () => setReadingPhoto( false ) );
+		}
+
+		async function saveDetails() {
+			const donor = await donorToSave( values[ DONOR ], whenDonors );
+			const packageId = packageToSave( item, values[ PACKAGE ], packages.list );
+			return saveItem( item.id, {
+				...( item.id ? {} : { status: 'publish' } ),
+				...( donor.name ? { [ NEW_DONOR_NAME ]: donor.name } : {} ),
+				// Only a change: removed, or uploaded by an earlier Save that couldn't attach it.
+				...( ! photo.file && photo.id !== item.photoId ? { [ PHOTO ]: photo.id } : {} ),
+				[ TITLE ]: values[ TITLE ],
+				// As typed, so Item intake judges it and can say what's wrong.
+				meta: {
+					[ DONOR ]: donor.id,
+					[ QUANTITY ]: values[ QUANTITY ].trim(),
+					[ ESTIMATED_VALUE ]: values[ ESTIMATED_VALUE ].trim(),
+					[ STATUS ]: values[ STATUS ],
+					[ LOCATION ]: values[ LOCATION ],
+					...( packageId === null ? {} : { [ PACKAGE ]: packageId } ),
+				},
+			} );
+		}
+
+		/**
+		 * Uploads the picked photo and puts it on the Item. Once uploaded it's
+		 * no longer a file to upload, so another Save only has to attach it.
+		 *
+		 * @param {number} itemId The Item, already saved.
+		 * @return {Promise<Object>} The Item's row, with its photo.
+		 */
+		async function savePhoto( itemId ) {
+			const id = await uploadPhoto( photo.file );
+			setValues( ( now ) => ( { ...now, [ PHOTO ]: { id, url: photo.url, file: null } } ) );
+			return saveItem( itemId, { [ PHOTO ]: id } );
+		}
+
+		// The details go first: an Item with a problem is refused before its photo is
+		// uploaded, so no photo is left behind in the Media Library.
+		async function save( e ) {
 			e.preventDefault();
 			setBusy( true );
 			setSaved( false );
 			setProblems( NO_PROBLEMS );
-			donorToSave( values[ DONOR ], whenDonors )
-				.then( ( donor ) =>
-					wp.apiFetch( {
-						path: wp.url.addQueryArgs( ITEMS_ROUTE + ( item.id ? '/' + item.id : '' ), { context: 'edit', _fields: FIELDS.join( ',' ) } ),
-						method: 'POST',
-						data: {
-							...( item.id ? {} : { status: 'publish' } ),
-							...( donor.name ? { [ NEW_DONOR_NAME ]: donor.name } : {} ),
-							[ TITLE ]: values[ TITLE ],
-							// As typed, so Item intake judges it and can say what's wrong.
-							meta: {
-								[ DONOR ]: donor.id,
-								[ QUANTITY ]: values[ QUANTITY ].trim(),
-								[ ESTIMATED_VALUE ]: values[ ESTIMATED_VALUE ].trim(),
-								[ STATUS ]: values[ STATUS ],
-								[ LOCATION ]: values[ LOCATION ],
-							},
-						},
-					} )
-				)
-				.then( ( response ) => {
-					const row = toRow( response );
-					setValues( toValues( row ) );
-					setSaved( true );
+			let detailsSaved = false;
+			try {
+				let row = await saveDetails();
+				detailsSaved = true;
+				setValues( { ...toValues( row ), ...( photo.file ? { [ PHOTO ]: photo } : {} ) } );
+				onSaved( row );
+				if ( photo.file ) {
+					row = await savePhoto( row.id );
+					setValues( ( now ) => ( { ...now, [ PHOTO ]: toValues( row )[ PHOTO ] } ) );
 					onSaved( row );
-				} )
-				.catch( ( error ) => setProblems( toProblems( error ) ) )
-				.finally( () => setBusy( false ) );
+				}
+				setSaved( true );
+			} catch ( error ) {
+				const found = detailsSaved ? toPhotoProblems( error ) : toProblems( error );
+				setProblems( found );
+				if ( found.fields[ PACKAGE ] ) {
+					packages.reload(); // The Packages offered are out of date.
+				}
+			} finally {
+				setBusy( false );
+			}
 		}
 
 		/**
@@ -501,6 +676,47 @@
 		}
 
 		/**
+		 * The photo and its buttons. A touch device gets a button for its camera
+		 * (`capture`) and one for its photos, because some Android versions offer
+		 * only the photos without `capture`. A laptop's one button opens a file picker.
+		 */
+		function photoControl( tied ) {
+			const add = photo.url ? __( 'Replace photo', 'mhba-auction-tracker' ) : __( 'Add a photo', 'mhba-auction-tracker' );
+			const ways = isTouch()
+				? [
+					[ cameraInput, __( 'Take a photo', 'mhba-auction-tracker' ) ],
+					[ photoInput, __( 'Choose a photo', 'mhba-auction-tracker' ) ],
+				]
+				: [ [ photoInput, add ] ];
+			const picker = { type: 'file', accept: 'image/*', hidden: true, onChange: pickPhoto };
+			return el(
+				'div',
+				// A group, so each button is still announced by its own words.
+				{ ...tied, className: 'mhba-auction-catalogue__photo', role: 'group', 'aria-labelledby': tied.id + '-label' },
+				photo.url && el( 'img', { src: photo.url, alt: __( "The Item's photo", 'mhba-auction-tracker' ) } ),
+				el(
+					'div',
+					{ className: 'mhba-auction-catalogue__photo-buttons' },
+					ways.map( ( [ input, label ], i ) =>
+						el(
+							'button',
+							{ key: label, type: 'button', disabled: busy || readingPhoto, onClick: () => input.current.click() },
+							readingPhoto && i === 0 ? __( 'Opening the photo…', 'mhba-auction-tracker' ) : label
+						)
+					),
+					photo.url &&
+						el(
+							'button',
+							{ type: 'button', disabled: busy || readingPhoto, onClick: () => changeField( PHOTO, { id: 0, url: '', file: null } ) },
+							__( 'Remove photo', 'mhba-auction-tracker' )
+						)
+				),
+				el( 'input', { ref: photoInput, ...picker } ),
+				el( 'input', { ref: cameraInput, ...picker, capture: 'environment' } )
+			);
+		}
+
+		/**
 		 * The line under the Donor box: what Save will do with what's typed.
 		 */
 		function donorHint() {
@@ -521,7 +737,7 @@
 			el(
 				'div',
 				{ className: 'mhba-auction-catalogue__form-head' },
-				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__back', onClick: onClose }, __( '← Items', 'mhba-auction-tracker' ) ),
+				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__back', onClick: onClose }, '← ' + backLabel ),
 				el(
 					'h2',
 					{ className: 'mhba-auction-catalogue__form-title' },
@@ -531,6 +747,7 @@
 				)
 			),
 			field( TITLE, __( 'Description', 'mhba-auction-tracker' ), box( TITLE, 'textarea', { rows: 2 } ) ),
+			field( PHOTO, __( 'Photo', 'mhba-auction-tracker' ), photoControl ),
 			field(
 				DONOR,
 				__( 'Donor', 'mhba-auction-tracker' ),
@@ -551,6 +768,12 @@
 			),
 			field( STATUS, __( 'Pledged or Received', 'mhba-auction-tracker' ), statusButtons ),
 			field( LOCATION, __( 'Where the Item is now', 'mhba-auction-tracker' ), box( LOCATION, 'input', { type: 'text' } ) ),
+			field(
+				PACKAGE,
+				__( 'Package', 'mhba-auction-tracker' ),
+				( tied ) => el( PackageChoice, { input: tied, row: item, value: values[ PACKAGE ], packages, onChange: ( value ) => changeField( PACKAGE, value ) } ),
+				packageHint( values[ PACKAGE ], packages )
+			),
 			// Just above Save, where the eye is after tapping it.
 			problems.form && el( 'p', { className: 'mhba-auction-catalogue__error', role: 'alert' }, problems.form ),
 			saved && el( 'p', { className: 'mhba-auction-catalogue__saved', role: 'status' }, __( 'Saved.', 'mhba-auction-tracker' ) ),
@@ -560,7 +783,7 @@
 				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__cancel', onClick: onClose }, saved ? __( 'Close', 'mhba-auction-tracker' ) : __( 'Cancel', 'mhba-auction-tracker' ) ),
 				el(
 					'button',
-					{ type: 'submit', className: 'mhba-auction-catalogue__save', disabled: busy },
+					{ type: 'submit', className: 'mhba-auction-catalogue__save', disabled: busy || readingPhoto },
 					busy ? __( 'Saving…', 'mhba-auction-tracker' ) : __( 'Save Item', 'mhba-auction-tracker' )
 				)
 			)
@@ -573,7 +796,7 @@
 			null,
 			el(
 				'button',
-				{ type: 'button', className: 'mhba-auction-catalogue__item', 'aria-current': open ? 'true' : undefined, onClick: onOpen },
+				{ type: 'button', className: 'mhba-auction-catalogue__item' + ( row.photoThumbnail ? ' has-photo' : '' ), 'aria-current': open ? 'true' : undefined, onClick: onOpen },
 				el( 'span', { className: 'mhba-auction-catalogue__number' }, row.number ? '#' + row.number : '–' ),
 				el( 'span', { className: 'mhba-auction-catalogue__title' }, row.title ),
 				el( 'span', { className: 'mhba-auction-catalogue__value' }, money.format( row.value ) ),
@@ -592,7 +815,8 @@
 						STATUS_LABELS[ row.status ] || row.status
 					),
 					row.packageLabel && el( 'span', { className: 'mhba-auction-catalogue__package' }, row.packageLabel )
-				)
+				),
+				row.photoThumbnail && el( 'img', { className: 'mhba-auction-catalogue__thumbnail', src: row.photoThumbnail, alt: '', width: 48, height: 48, loading: 'lazy' } )
 			)
 		);
 	}
@@ -762,7 +986,8 @@
 	}
 
 	/**
-	 * One Event's Items: search, the list, and the open Item's form.
+	 * One Event's Items: search, the list or the Packages view, and the open
+	 * Item's form.
 	 *
 	 * @param {Object} props
 	 * @param {number} props.eventId The Event's term ID.
@@ -774,6 +999,7 @@
 		const [ query, setQuery ] = useState( '' );
 		const [ filter, setFilter ] = useState( 'all' );
 		const [ selected, setSelected ] = useState( selectedFromUrl );
+		const [ view, setView ] = useState( viewFromUrl );
 		// A fresh form each time one is opened, even for the same Item.
 		const [ formKey, setFormKey ] = useState( 0 );
 		// Set when ?item= named an Item that isn't in the list (deleted, in another Event, or a bad link).
@@ -783,6 +1009,7 @@
 		const donorsLoading = useRef( null ); // The promise of the Donors, once asked for.
 		const detail = useRef( null );
 		const listScroll = useRef( null );
+		const openNewForm = useRef( null ); // The formKey of the new-Item form while it's the open one.
 
 		useEffect( () => {
 			fetchItems( eventId ).then( setRows, ( e ) =>
@@ -793,6 +1020,7 @@
 		useEffect( () => {
 			const onPop = () => {
 				setSelected( selectedFromUrl() );
+				setView( viewFromUrl() );
 				setNotFound( false );
 				setFormKey( ( k ) => k + 1 );
 			};
@@ -808,8 +1036,16 @@
 			}
 		}, [ rows, selected ] );
 
+		useLayoutEffect( () => {
+			openNewForm.current = selected === NEW_ITEM ? formKey : null;
+			return () => {
+				openNewForm.current = null;
+			};
+		}, [ selected, formKey ] );
+
 		// The Donors are only for the form, so they load when the first one opens.
 		const formOpened = selected !== null;
+		const packages = usePackages( { fetchAll, eventId, wanted: formOpened || view === 'packages', rows } );
 		useEffect( () => {
 			if ( formOpened && ! donorsLoading.current ) {
 				donorsLoading.current = fetchDonors().catch( () => {
@@ -856,6 +1092,21 @@
 			selectInUrl( id, false, selected === null );
 		}
 
+		function showView( next ) {
+			if ( next === view ) {
+				return;
+			}
+			setView( next );
+			setNotFound( false );
+			const url = new URL( window.location.href );
+			if ( next === 'items' ) {
+				url.searchParams.delete( 'view' );
+			} else {
+				url.searchParams.set( 'view', next );
+			}
+			window.history.pushState( { item: selected, fromList: false }, '', url );
+		}
+
 		/**
 		 * Back to the list. Opened from the list, that's one step back in the
 		 * history, so the browser's back button doesn't reopen the form;
@@ -871,11 +1122,12 @@
 			selectInUrl( null, true, false );
 		}
 
-		// May land after another Item was opened: it only changes the list, except that
-		// an Item just added is now the open one, so the next Save changes it.
+		// May land after another Item was opened or the form closed: then it only changes the list.
+		// If the new-Item form that made this Item is still open, the Item is now the open one, so
+		// the next Save changes it.
 		function saved( row ) {
 			setRows( ( current ) => ( current.some( ( r ) => r.id === row.id ) ? current : [ ...current, row ].sort( ( a, b ) => a.number - b.number ) ).map( ( r ) => ( r.id === row.id ? row : r ) ) );
-			if ( selected === NEW_ITEM ) {
+			if ( openNewForm.current === formKey ) {
 				setSelected( row.id );
 				selectInUrl( row.id, true, openedFromList() );
 			}
@@ -914,32 +1166,51 @@
 			empty = __( 'No Items match.', 'mhba-auction-tracker' );
 		}
 
+		const itemsList = el(
+			wp.element.Fragment,
+			null,
+			el( 'input', {
+				className: 'mhba-auction-catalogue__search',
+				type: 'search',
+				value: query,
+				onChange: ( e ) => setQuery( e.target.value ),
+				placeholder: __( 'Search Items, Donors, #number or P-number', 'mhba-auction-tracker' ),
+				'aria-label': __( 'Search Items', 'mhba-auction-tracker' ),
+			} ),
+			el(
+				'div',
+				{ className: 'mhba-auction-catalogue__chips', role: 'group', 'aria-label': __( 'Show', 'mhba-auction-tracker' ) },
+				chips.map( ( [ key, label ] ) =>
+					el(
+						'button',
+						{ key, type: 'button', 'aria-pressed': filter === key, onClick: () => setFilter( key ) },
+						label,
+						' ',
+						el( 'span', { className: 'mhba-auction-catalogue__count' }, counts[ key ] )
+					)
+				)
+			),
+			empty
+				? el( 'p', { className: 'mhba-auction-catalogue__message' }, empty )
+				: el(
+					'ul',
+					{ className: 'mhba-auction-catalogue__items' },
+					shown.map( ( row ) => el( Row, { key: row.id, row, open: row.id === selected, onOpen: () => openItem( row.id ) } ) )
+				)
+		);
+
 		return el(
 			'div',
 			{ className: 'mhba-auction-catalogue__layout' + ( item ? ' is-form-open' : '' ) },
 			el(
 				'div',
 				{ className: 'mhba-auction-catalogue__list-side' },
-					el( 'button', { type: 'button', className: 'mhba-auction-catalogue__add', onClick: () => openItem( NEW_ITEM ) }, __( '+ Add Item', 'mhba-auction-tracker' ) ),
-				el( 'input', {
-					className: 'mhba-auction-catalogue__search',
-					type: 'search',
-					value: query,
-					onChange: ( e ) => setQuery( e.target.value ),
-					placeholder: __( 'Search Items, Donors, #number or P-number', 'mhba-auction-tracker' ),
-					'aria-label': __( 'Search Items', 'mhba-auction-tracker' ),
-				} ),
+				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__add', onClick: () => openItem( NEW_ITEM ) }, __( '+ Add Item', 'mhba-auction-tracker' ) ),
 				el(
 					'div',
-					{ className: 'mhba-auction-catalogue__chips', role: 'group', 'aria-label': __( 'Show', 'mhba-auction-tracker' ) },
-					chips.map( ( [ key, label ] ) =>
-						el(
-							'button',
-							{ key, type: 'button', 'aria-pressed': filter === key, onClick: () => setFilter( key ) },
-							label,
-							' ',
-							el( 'span', { className: 'mhba-auction-catalogue__count' }, counts[ key ] )
-						)
+					{ className: 'mhba-auction-catalogue__chips', role: 'group', 'aria-label': __( 'View', 'mhba-auction-tracker' ) },
+					Object.entries( VIEWS ).map( ( [ key, label ] ) =>
+						el( 'button', { key, type: 'button', 'aria-pressed': view === key, onClick: () => showView( key ) }, label )
 					)
 				),
 				notFound &&
@@ -948,19 +1219,15 @@
 						{ className: 'mhba-auction-catalogue__error', role: 'alert' },
 						__( "That Item isn't in this Event. It may have been deleted.", 'mhba-auction-tracker' )
 					),
-				empty
-					? el( 'p', { className: 'mhba-auction-catalogue__message' }, empty )
-					: el(
-						'ul',
-						{ className: 'mhba-auction-catalogue__items' },
-						shown.map( ( row ) => el( Row, { key: row.id, row, open: row.id === selected, onOpen: () => openItem( row.id ) } ) )
-					)
+				view === 'packages'
+					? el( PackagesView, { packages, openItem: selected, onOpen: openItem } )
+					: itemsList
 			),
 			el(
 				'div',
 				{ ref: detail, className: 'mhba-auction-catalogue__detail' },
 				item
-					? el( ItemForm, { key: formKey, item, donors, donorsError, whenDonors: () => donorsLoading.current, onSaved: saved, onClose: close } )
+					? el( ItemForm, { key: formKey, item, donors, donorsError, whenDonors: () => donorsLoading.current, packages, backLabel: VIEWS[ view ], onSaved: saved, onClose: close } )
 					: el( 'p', { className: 'mhba-auction-catalogue__message' }, __( 'Choose an Item to edit.', 'mhba-auction-tracker' ) )
 			)
 		);

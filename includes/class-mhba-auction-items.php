@@ -33,6 +33,9 @@ class MHBA_Auction_Items {
 	/** The Item's Package (post ID): system-assigned, see MHBA_Auction_Packages. */
 	const PACKAGE = 'mhba_auction_package';
 
+	/** The Item's photo (attachment ID): its featured image, under the name REST gives it. */
+	const PHOTO = 'featured_media';
+
 	/** Query var marking an Items query whose Donors and Packages are loaded with it. */
 	const WITH_DONORS_AND_PACKAGES = 'mhba_auction_with_donors_and_packages';
 
@@ -104,8 +107,9 @@ class MHBA_Auction_Items {
 
 	/**
 	 * Read-only REST fields the Items list shows, so a list needs no extra
-	 * request per Donor or Package: the Donor's name and the Package number
-	 * (P1, P2, …).
+	 * request per Donor, Package or photo: the Donor's name, the Package number
+	 * (P1, P2, …) and where the photo is. Core loads the photos of a whole
+	 * list in one go.
 	 */
 	public static function register_list_fields(): void {
 		register_rest_field(
@@ -134,6 +138,23 @@ class MHBA_Auction_Items {
 				),
 			)
 		);
+		register_rest_field(
+			self::POST_TYPE,
+			'mhba_auction_photo',
+			array(
+				'get_callback' => array( __CLASS__, 'photo_urls' ),
+				'schema'       => array(
+					'description' => __( "The Item's photo by size (URLs), null if it has none.", 'mhba-auction-tracker' ),
+					'type'        => array( 'object', 'null' ),
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+					'properties'  => array(
+						'thumbnail' => array( 'type' => 'string' ),
+						'medium'    => array( 'type' => 'string' ),
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -156,6 +177,22 @@ class MHBA_Auction_Items {
 	public static function package_label( array $item ): string {
 		$package_id = MHBA_Auction_Packages::package_id( $item['id'] );
 		return $package_id ? MHBA_Auction_Packages::label( $package_id ) : '';
+	}
+
+	/**
+	 * Where the Item's photo is, small for the list and larger for the form,
+	 * or null if it has none.
+	 *
+	 * @param array<string, mixed> $item The Item as REST prepares it.
+	 * @return array{thumbnail: string, medium: string}|null
+	 */
+	public static function photo_urls( array $item ): ?array {
+		$photo_id  = (int) get_post_thumbnail_id( $item['id'] );
+		$thumbnail = $photo_id ? wp_get_attachment_image_url( $photo_id, 'thumbnail' ) : false;
+		return $thumbnail ? array(
+			'thumbnail' => $thumbnail,
+			'medium'    => (string) wp_get_attachment_image_url( $photo_id, 'medium' ),
+		) : null;
 	}
 
 	/**
@@ -344,6 +381,9 @@ class MHBA_Auction_Items {
 		}
 		if ( null !== $request[ MHBA_Auction_Events::TAXONOMY ] ) {
 			$details[ MHBA_Auction_Events::TAXONOMY ] = $request[ MHBA_Auction_Events::TAXONOMY ];
+		}
+		if ( null !== $request[ self::PHOTO ] ) {
+			$details[ self::PHOTO ] = $request[ self::PHOTO ];
 		}
 
 		$problems = MHBA_Auction_Item_Intake::problems( $details, $item_id );

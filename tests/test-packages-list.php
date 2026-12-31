@@ -175,4 +175,42 @@ class Test_MHBA_Auction_Packages_List extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/name=["\']' . MHBA_Auction_Events::TAXONOMY . '["\']/', $html );
 		$this->assertMatchesRegularExpression( '/value=["\']' . $chosen->slug . '["\']\s+selected/', $html );
 	}
+
+	/**
+	 * Submits the edit screen as post.php does.
+	 */
+	private function submit_title( int $package_id, string $title ): void {
+		$_POST = array(
+			'post_ID'     => (string) $package_id,
+			'post_type'   => MHBA_Auction_Packages::POST_TYPE,
+			'post_title'  => wp_slash( $title ),
+			'post_status' => 'publish',
+		);
+		edit_post();
+		$_POST = array();
+	}
+
+	/**
+	 * The notice on the screen post.php redirects to after a save.
+	 */
+	private function notice_after_redirect(): string {
+		wp_parse_str( (string) wp_parse_url( apply_filters( 'redirect_post_location', 'post.php?message=1' ), PHP_URL_QUERY ), $_GET );
+		set_current_screen( 'edit-' . MHBA_Auction_Packages::POST_TYPE );
+		ob_start();
+		MHBA_Auction_Packages_Admin::blank_title_notice();
+		$_GET = array();
+		return (string) ob_get_clean();
+	}
+
+	public function test_the_edit_screen_keeps_the_old_title_when_the_new_one_is_blank_and_says_so() {
+		$package_id = $this->create_package( 'Jar of honey', $this->create_event( '2027 Banquet' ) );
+
+		$this->submit_title( $package_id, 'Brød & Honning kit' );
+		$this->assertSame( 'Brød & Honning kit', get_post( $package_id )->post_title );
+		$this->assertSame( '', $this->notice_after_redirect() );
+
+		$this->submit_title( $package_id, ' ' );
+		$this->assertSame( 'Brød & Honning kit', get_post( $package_id )->post_title );
+		$this->assertStringContainsString( 'Please give the Package a title.', $this->notice_after_redirect() );
+	}
 }

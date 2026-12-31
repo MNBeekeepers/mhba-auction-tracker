@@ -1,8 +1,8 @@
 <?php
 /**
  * The Items list over REST, as the catalogue block reads it: one Event's
- * Items, each with its Donor's name and Package number, in a fixed number of
- * queries. All data is fake.
+ * Items, each with its Donor's name, Package number and photo, in a fixed
+ * number of queries. All data is fake.
  *
  * @package MHBA_Auction_Tracker
  */
@@ -127,19 +127,25 @@ class Test_MHBA_Auction_Items_List_REST extends WP_Test_REST_TestCase {
 		return $wpdb->num_queries - $before;
 	}
 
-	private function add_items_from_new_donors( int $count ): void {
+	private function add_items_with_new_donors_and_photos( int $count ): void {
 		for ( $i = 1; $i <= $count; $i++ ) {
-			$this->create_item( "Example item {$i}", $this->create_donor( "Example Apiary {$i}" ) );
+			$photo_id = self::factory()->attachment->create_object(
+				"example-{$i}.jpg",
+				0,
+				array( 'post_mime_type' => 'image/jpeg' )
+			);
+			$this->create_item( "Example item {$i}", $this->create_donor( "Example Apiary {$i}" ), array( 'featured_media' => $photo_id ) );
 		}
 	}
 
 	public function test_listing_more_items_takes_no_more_queries() {
-		$this->add_items_from_new_donors( 2 );
+		$this->add_items_with_new_donors_and_photos( 2 );
 		$for_two = $this->queries_to_list();
 
-		$this->add_items_from_new_donors( 4 );
+		$this->add_items_with_new_donors_and_photos( 4 );
 		$for_six = $this->queries_to_list();
 
+		$this->assertNotContains( null, array_column( $this->listed_by_id( $this->event_id ), 'mhba_auction_photo' ) );
 		$this->assertSame( $for_two, $for_six );
 	}
 }
