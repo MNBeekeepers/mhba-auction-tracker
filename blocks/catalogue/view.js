@@ -778,6 +778,7 @@
 		const donorsLoading = useRef( null ); // The promise of the Donors, once asked for.
 		const detail = useRef( null );
 		const listScroll = useRef( null );
+		const openNewForm = useRef( null ); // The formKey of the new-Item form while it's the open one.
 
 		useEffect( () => {
 			fetchItems( eventId ).then( setRows, ( e ) =>
@@ -802,6 +803,13 @@
 				setNotFound( true );
 			}
 		}, [ rows, selected ] );
+
+		useLayoutEffect( () => {
+			openNewForm.current = selected === NEW_ITEM ? formKey : null;
+			return () => {
+				openNewForm.current = null;
+			};
+		}, [ selected, formKey ] );
 
 		// The Donors are only for the form, so they load when the first one opens.
 		const formOpened = selected !== null;
@@ -852,11 +860,12 @@
 			selectInUrl( null, true, false );
 		}
 
-		// May land after another Item was opened: it only changes the list, except that
-		// an Item just added is now the open one, so the next Save changes it.
+		// May land after another Item was opened or the form closed: then it only changes the list.
+		// If the new-Item form that made this Item is still open, the Item is now the open one, so
+		// the next Save changes it.
 		function saved( row ) {
 			setRows( ( current ) => ( current.some( ( r ) => r.id === row.id ) ? current : [ ...current, row ].sort( ( a, b ) => a.number - b.number ) ).map( ( r ) => ( r.id === row.id ? row : r ) ) );
-			if ( selected === NEW_ITEM ) {
+			if ( openNewForm.current === formKey ) {
 				setSelected( row.id );
 				selectInUrl( row.id, true, openedFromList() );
 			}
@@ -902,7 +911,7 @@
 			el(
 				'div',
 				{ className: 'mhba-auction-catalogue__list-side' },
-					el( 'button', { type: 'button', className: 'mhba-auction-catalogue__add', onClick: () => openItem( NEW_ITEM ) }, __( '+ Add Item', 'mhba-auction-tracker' ) ),
+				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__add', onClick: () => openItem( NEW_ITEM ) }, __( '+ Add Item', 'mhba-auction-tracker' ) ),
 				el( 'input', {
 					className: 'mhba-auction-catalogue__search',
 					type: 'search',
