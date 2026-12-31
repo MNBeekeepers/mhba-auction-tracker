@@ -4,9 +4,10 @@
  * page is never page-cached.
  *
  * The page is drawn on the server, so who sees what is decided in PHP: only
- * Auction managers get the screen (and its script); everyone else gets a
- * message and no data. The screen itself is JavaScript (the block's view.js)
- * reading the REST API, whose permission checks still apply.
+ * users with the block's capability (Auction managers, unless it says
+ * otherwise) get the screen and its script; everyone else gets a message and
+ * no data. The screen itself is JavaScript (the block's view.js) reading the
+ * REST API, whose permission checks still apply.
  *
  * Each block is a subclass naming its block, area and script; its folder is
  * blocks/<AREA>/.
@@ -24,8 +25,11 @@ abstract class MHBA_Auction_Page_Block {
 	/** The area: the block's folder and its CSS class prefix (mhba-auction-<AREA>__). */
 	const AREA = '';
 
-	/** Script handle of the screen (view.js), loaded for managers only. */
+	/** Script handle of the screen (view.js), loaded only with the screen. '' for a block with no script. */
 	const SCRIPT = '';
+
+	/** The capability that shows the screen. */
+	const CAPABILITY = MHBA_Auction_Capabilities::MANAGE;
 
 	public static function init(): void {
 		add_action( 'init', array( static::class, 'register' ) );
@@ -53,7 +57,9 @@ abstract class MHBA_Auction_Page_Block {
 	}
 
 	public static function register(): void {
-		static::register_script();
+		if ( static::SCRIPT ) {
+			static::register_script();
+		}
 		register_block_type(
 			MHBA_AUCTION_DIR . 'blocks/' . static::AREA,
 			array( 'render_callback' => array( static::class, 'render' ) )
@@ -74,10 +80,12 @@ abstract class MHBA_Auction_Page_Block {
 				)
 			);
 		}
-		if ( ! current_user_can( MHBA_Auction_Capabilities::MANAGE ) ) {
+		if ( ! current_user_can( static::CAPABILITY ) ) {
 			return static::notice_html( esc_html__( 'This page is for Auction managers.', 'mhba-auction-tracker' ) );
 		}
-		wp_enqueue_script( static::SCRIPT );
+		if ( static::SCRIPT ) {
+			wp_enqueue_script( static::SCRIPT );
+		}
 		return static::render_for_manager();
 	}
 
@@ -87,7 +95,7 @@ abstract class MHBA_Auction_Page_Block {
 	abstract protected static function log_in_message(): string;
 
 	/**
-	 * The screen's starting HTML for an Auction manager; view.js takes over.
+	 * The screen's starting HTML for a user with the capability; view.js takes over.
 	 */
 	abstract protected static function render_for_manager(): string;
 

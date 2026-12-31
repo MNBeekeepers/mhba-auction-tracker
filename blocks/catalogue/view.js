@@ -947,8 +947,9 @@
 	function Screen( { initial, importConfig } ) {
 		const [ event, setEvent ] = useState( initial );
 		const [ imports, setImports ] = useState( 0 ); // How many imports have finished: each one reloads the list.
-		// With no Current Event there is nothing else to do, so the panel starts open.
-		const [ panelOpen, setPanelOpen ] = useState( ! initial.id );
+		// With no Current Event there is nothing else to do, so the panel starts
+		// open; so does the Events link on /auction/, which ends in #events.
+		const [ panelOpen, setPanelOpen ] = useState( ! initial.id || window.location.hash === '#events' );
 
 		function changeEvent( next ) {
 			if ( next.id !== event.id ) {
