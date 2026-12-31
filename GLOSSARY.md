@@ -43,7 +43,7 @@ The number the system gives an Item, the next one within its Event. Numbers rest
 _Avoid_: Lot number, item ID
 
 **Anonymous Donor**:
-The one Donor, named "Anonymous", that an Item gets when it's saved with no Donor. It's made the first time it's needed, and made afresh if it was deleted or trashed. Otherwise it's an ordinary Donor in the list. A Donor that was chosen but no longer exists (trashed, say) is refused, not made Anonymous. Thank-you tracking (R4) leaves it out: there's nobody to thank.
+The one Donor, named "Anonymous", that an Item gets when it's saved with no Donor. It's made the first time it's needed, unless a Donor already has that name, and made afresh if it was deleted or trashed. Otherwise it's an ordinary Donor in the list. A Donor that was chosen but no longer exists (trashed, say) is refused, not made Anonymous. Thank-you tracking (R4) leaves it out: there's nobody to thank.
 _Avoid_: Unknown donor, no donor
 
 **Item intake**:

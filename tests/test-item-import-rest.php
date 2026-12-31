@@ -499,6 +499,7 @@ class Test_MHBA_Auction_Item_Import_REST extends WP_Test_REST_TestCase {
 	}
 
 	public function test_confirm_looks_up_each_donor_name_once() {
+		MHBA_Auction_Donors::anonymous(); // Making it looks for its name too, the first time only.
 		$lookups = 0;
 		add_filter(
 			'query',
