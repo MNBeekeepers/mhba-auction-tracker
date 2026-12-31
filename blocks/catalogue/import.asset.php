@@ -1,10 +1,10 @@
 <?php
 /**
- * The WordPress scripts import.js uses, kept by hand (see CODING_STANDARDS.md).
+ * The scripts import.js uses: shared.js and WordPress's own, kept by hand (see CODING_STANDARDS.md).
  *
  * @package MHBA_Auction_Tracker
  */
 
 return array(
-	'dependencies' => array( 'wp-api-fetch', 'wp-element', 'wp-i18n' ),
+	'dependencies' => array( 'mhba-auction-catalogue-shared', 'wp-api-fetch', 'wp-element', 'wp-i18n' ),
 );

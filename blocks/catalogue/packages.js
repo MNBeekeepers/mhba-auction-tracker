@@ -11,14 +11,13 @@
 	const el = wp.element.createElement;
 	const { useState, useEffect, useRef } = wp.element;
 	const { __ } = wp.i18n;
+	const { money } = window.mhbaAuction; // From shared.js.
 
 	const PACKAGES_ROUTE = '/wp/v2/mhba_auction_package';
 	const FIELDS = 'id,title,meta,mhba_auction_contents';
 
 	// The choice of a Package of its own, as the REST API takes it.
 	const ITS_OWN = 0;
-
-	const money = new Intl.NumberFormat( 'en-US', { style: 'currency', currency: 'USD' } );
 
 	/**
 	 * One REST Package as the page shows it.

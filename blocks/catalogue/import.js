@@ -11,16 +11,10 @@
 	const el = wp.element.createElement;
 	const { useState, useEffect, useRef } = wp.element;
 	const { __, _n, sprintf } = wp.i18n;
+	const { money, STATUS_LABELS } = window.mhbaAuction; // From shared.js.
 
 	const PREVIEW_ROUTE = '/mhba-auction/v1/item-import/preview';
 	const CONFIRM_ROUTE = '/mhba-auction/v1/item-import/confirm';
-
-	const money = new Intl.NumberFormat( 'en-US', { style: 'currency', currency: 'USD' } );
-
-	const STATUS_LABELS = {
-		pledged: __( 'Pledged', 'mhba-auction-tracker' ),
-		received: __( 'Received', 'mhba-auction-tracker' ),
-	};
 
 	/**
 	 * Row numbers as people write them: 3, 5–9, 12.

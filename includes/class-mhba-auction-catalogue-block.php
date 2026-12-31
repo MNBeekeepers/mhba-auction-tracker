@@ -23,10 +23,14 @@ class MHBA_Auction_Catalogue_Block extends MHBA_Auction_Page_Block {
 	/** Script handle of the Packages view and choice (packages.js), which view.js depends on. */
 	const PACKAGES_SCRIPT = 'mhba-auction-catalogue-packages';
 
+	/** Script handle of what the other three share (shared.js), which they depend on. */
+	const SHARED_SCRIPT = 'mhba-auction-catalogue-shared';
+
 	/**
-	 * Registers import.js and packages.js too; they load with view.js, so for managers only.
+	 * Registers the scripts view.js depends on too; they load with it, so for managers only.
 	 */
 	public static function register_script(): void {
+		self::register_script_file( self::SHARED_SCRIPT, 'shared' );
 		self::register_script_file( self::IMPORT_SCRIPT, 'import' );
 		self::register_script_file( self::PACKAGES_SCRIPT, 'packages' );
 		parent::register_script();

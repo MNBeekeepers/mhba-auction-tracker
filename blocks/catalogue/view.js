@@ -17,6 +17,7 @@
 	const { useState, useEffect, useLayoutEffect, useMemo, useRef } = wp.element;
 	const { __, _n } = wp.i18n;
 	const sprintf = wp.i18n.sprintf;
+	const { money, STATUS_LABELS } = window.mhbaAuction; // From shared.js.
 	const { usePackages, packageToSave, packageHint, PackageChoice, PackagesView } = window.mhbaAuction; // From packages.js.
 
 	const ITEMS_ROUTE = '/wp/v2/mhba_auction_item';
@@ -28,11 +29,6 @@
 	const PER_PAGE = 100; // The most the REST API returns at once.
 	// Every record that isn't in the Trash: REST lists only published ones unless asked.
 	const STATUSES = 'publish,draft,pending,private';
-
-	const STATUS_LABELS = {
-		pledged: __( 'Pledged', 'mhba-auction-tracker' ),
-		received: __( 'Received', 'mhba-auction-tracker' ),
-	};
 
 	// What Item intake calls each detail on the form: the keys its problems come back under.
 	const TITLE = 'title';
@@ -68,8 +64,6 @@
 	};
 
 	const NO_PROBLEMS = { fields: {}, form: '' };
-
-	const money = new Intl.NumberFormat( 'en-US', { style: 'currency', currency: 'USD' } );
 
 	/**
 	 * Every record on a catalogue route, 100 per request.
