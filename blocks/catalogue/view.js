@@ -50,8 +50,8 @@
 	// text itself won't do: a typed number would be taken for a Donor's ID.
 	const NOT_A_DONOR = -1;
 
-	// Sent with no Donor ID when what's typed isn't an existing Donor: Item intake finds or makes
-	// the Donor by this name when it saves the Item.
+	// Sent with no Donor ID when what's typed isn't an existing Donor: once the Item has
+	// passed Item intake, MHBA_Auction_Items::link_typed_donor finds or makes the Donor by this name.
 	const NEW_DONOR_NAME = 'mhba_auction_new_donor_name';
 
 	// The most pixels a photo keeps on its long side, so a phone's photo uploads quickly.

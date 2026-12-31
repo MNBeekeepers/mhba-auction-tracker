@@ -18,7 +18,7 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
   - `npm run env:start` / `npm run env:stop` — in the main checkout, site at http://localhost:8888 (admin/password), tests site at :8889. A Worktree has its own ports: see **In a new Worktree**
   - `npm run env:ports` — print this folder's site URL. In a Worktree, the first run picks a free pair of ports from 8890 upward and writes it to the git-ignored `.wp-env.override.json` (`env:start`, `test` and `check` run it for you)
   - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container. Add `--user=admin` when saving posts with terms
-  - `npm run seed` — fake demo data for a ticket's demo (Current Event, Donors, Items, `/auction/` pages); safe to rerun. Extend `bin/seed-demo.php` when a ticket needs more
+  - `npm run seed` — fake demo data for a ticket's demo (Current Event, Donors, Items, `/auction/` pages), a site menu with the Auction link, and the users `demo-manager`, `demo-volunteer` and `demo-member` (password `password`); safe to rerun. Extend `bin/seed-demo.php` when a ticket needs more
   - `npm run test` — the PHPUnit suite (`tests/test-*.php`, WordPress's own test library) in the tests container. Starts wp-env if needed and prints only PHPUnit's output, so read it whole. Pass PHPUnit args after `--`, e.g. `npm run test -- --filter current_event`; a filter that matches nothing fails
   - `npm run test:mutate -- <file> '<sed expr>' --filter <test>` — prove a test can go red (see `bin/mutate.sh`)
   - `npm run lint` — WordPress Coding Standards (`phpcs.xml.dist`); `npm run lint:fix` fixes what it can

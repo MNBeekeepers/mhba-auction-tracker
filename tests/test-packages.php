@@ -346,7 +346,7 @@ class Test_MHBA_Auction_Packages extends WP_Test_REST_TestCase {
 	}
 
 	/**
-	 * Any route that saves an Item (CSV import, Claude, other code) goes
+	 * Any route that saves an Item (the CSV import, WP-CLI, other code) goes
 	 * through wp_insert_post, not only REST.
 	 */
 	public function test_an_item_saved_outside_rest_gets_a_package_of_one() {
@@ -409,7 +409,7 @@ class Test_MHBA_Auction_Packages extends WP_Test_REST_TestCase {
 	}
 
 	/**
-	 * Code that skips the capability check (an import, Claude) is refused too.
+	 * Code that skips the capability check (an import, WP-CLI) is refused too.
 	 */
 	public function test_a_package_holding_an_item_is_kept_when_code_trashes_or_deletes_it() {
 		$this->create_event( '2027 Banquet' );
