@@ -150,4 +150,12 @@ class Test_MHBA_Auction_Catalogue_Block extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-event-id="0"', $html );
 		$this->assertTrue( wp_script_is( MHBA_Auction_Catalogue_Block::SCRIPT, 'enqueued' ) );
 	}
+
+	public function test_managers_get_the_packages_view_with_the_screens_script() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+		$this->render_on_page();
+
+		$this->assertContains( MHBA_Auction_Catalogue_Block::PACKAGES_SCRIPT, wp_scripts()->registered[ MHBA_Auction_Catalogue_Block::SCRIPT ]->deps );
+		$this->assertTrue( wp_script_is( MHBA_Auction_Catalogue_Block::PACKAGES_SCRIPT, 'registered' ) );
+	}
 }

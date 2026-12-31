@@ -51,6 +51,17 @@ class MHBA_Auction_Item_Intake {
 	}
 
 	/**
+	 * Whether typed text isn't blank, for an Item's description and a
+	 * Package's title. Judged on what would be stored, so markup alone counts
+	 * as blank, as do spaces of any kind.
+	 *
+	 * @param string $text The text as typed (unslashed).
+	 */
+	public static function has_words( string $text ): bool {
+		return 1 === preg_match( '/[^\p{Z}\p{C}]/u', MHBA_Auction_Items::plain_description( $text ) );
+	}
+
+	/**
 	 * Why a value isn't valid for one Item detail, or null if it is.
 	 *
 	 * @param string $key   The detail's stored name, as problems() takes it.
@@ -59,8 +70,7 @@ class MHBA_Auction_Item_Intake {
 	private static function invalid_detail( string $key, $value ): ?string {
 		switch ( $key ) {
 			case MHBA_Auction_Items::DESCRIPTION:
-				// Blank is judged on what would be stored, so markup alone counts as blank, as do spaces of any kind.
-				return is_string( $value ) && preg_match( '/[^\p{Z}\p{C}]/u', MHBA_Auction_Items::plain_description( $value ) )
+				return is_string( $value ) && self::has_words( $value )
 					? null
 					: __( 'Please describe the Item.', 'mhba-auction-tracker' );
 			case MHBA_Auction_Items::DONOR:

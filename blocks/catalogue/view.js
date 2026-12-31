@@ -3,7 +3,8 @@
  * Events panel (add one, choose the Current Event), and the Items list with
  * the form that edits one. On a phone the form replaces the list; from 800 px
  * they sit side by side. The open Item is in the URL (?item=ID), so the back
- * button closes the form and an Item can be linked to.
+ * button closes the form and an Item can be linked to. The Packages view
+ * (?view=packages, in packages.js) takes the list's place.
  *
  * Plain JavaScript with no build step (see CODING_STANDARDS.md): React comes
  * from the copy WordPress loads (wp.element), and every request goes through
@@ -16,6 +17,7 @@
 	const { useState, useEffect, useLayoutEffect, useMemo, useRef } = wp.element;
 	const { __, _n } = wp.i18n;
 	const sprintf = wp.i18n.sprintf;
+	const { usePackages, packageToSave, packageHint, PackageChoice, PackagesView } = window.mhbaAuction; // From packages.js.
 
 	const ITEMS_ROUTE = '/wp/v2/mhba_auction_item';
 	const DONORS_ROUTE = '/wp/v2/mhba_auction_donor';
@@ -40,7 +42,8 @@
 	const STATUS = 'mhba_auction_status';
 	const LOCATION = 'mhba_auction_location';
 	const PHOTO = 'featured_media';
-	const FORM_KEYS = [ TITLE, PHOTO, DONOR, QUANTITY, ESTIMATED_VALUE, STATUS, LOCATION ];
+	const PACKAGE = 'mhba_auction_package';
+	const FORM_KEYS = [ TITLE, PHOTO, DONOR, QUANTITY, ESTIMATED_VALUE, STATUS, LOCATION, PACKAGE ];
 
 	// Sent when what's typed isn't one of the Donors, so Item intake refuses it. The
 	// text itself won't do: a typed number would be taken for a Donor's ID.
@@ -55,7 +58,13 @@
 
 	// The open "Item" while a new one is being added, in the URL as ?item=new.
 	const NEW_ITEM = 'new';
-	const BLANK_ROW = { id: 0, number: 0, title: '', donorId: 0, donor: '', value: 0, quantity: 1, status: 'pledged', location: '', packageLabel: '', photoId: 0, photoThumbnail: '', photoUrl: '' };
+	const BLANK_ROW = { id: 0, number: 0, title: '', donorId: 0, donor: '', value: 0, quantity: 1, status: 'pledged', location: '', packageId: 0, packageLabel: '', photoId: 0, photoThumbnail: '', photoUrl: '' };
+
+	// What the list side shows, in the URL as ?view=packages; Items without it.
+	const VIEWS = {
+		items: __( 'Items', 'mhba-auction-tracker' ),
+		packages: __( 'Packages', 'mhba-auction-tracker' ),
+	};
 
 	const NO_PROBLEMS = { fields: {}, form: '' };
 
@@ -136,6 +145,7 @@
 			quantity: Number( meta[ QUANTITY ] ) || 1,
 			status: meta[ STATUS ] || 'pledged',
 			location: meta[ LOCATION ] || '',
+			packageId: Number( meta[ PACKAGE ] ) || 0,
 			packageLabel: item.mhba_auction_package_label || '',
 			photoId: item.featured_media || 0,
 			photoThumbnail: photo.thumbnail || '',
@@ -174,6 +184,13 @@
 		}
 		const id = Number( param );
 		return id > 0 ? id : null;
+	}
+
+	/**
+	 * The view the URL asks for, a key of VIEWS.
+	 */
+	function viewFromUrl() {
+		return new URLSearchParams( window.location.search ).get( 'view' ) === 'packages' ? 'packages' : 'items';
 	}
 
 	/**
@@ -334,6 +351,8 @@
 			[ ESTIMATED_VALUE ]: Number.isInteger( row.value ) ? String( row.value ) : row.value.toFixed( 2 ),
 			[ STATUS ]: row.status,
 			[ LOCATION ]: row.location,
+			// The Package chosen, null until one is: the Item stays where it is.
+			[ PACKAGE ]: null,
 		};
 	}
 
@@ -483,10 +502,12 @@
 	 * @param {Object[]|null} props.donors      Every Donor, null while they load.
 	 * @param {string}        props.donorsError Why the Donors couldn't be loaded, if they couldn't.
 	 * @param {Function}      props.whenDonors  Returns a promise of every Donor.
+	 * @param {Object}        props.packages    The Event's Packages, from usePackages().
+	 * @param {string}        props.backLabel   What closing the form goes back to.
 	 * @param {Function}      props.onSaved     Called with the saved Item's row.
 	 * @param {Function}      props.onClose     Called to go back to the list.
 	 */
-	function ItemForm( { item, donors, donorsError, whenDonors, onSaved, onClose } ) {
+	function ItemForm( { item, donors, donorsError, whenDonors, packages, backLabel, onSaved, onClose } ) {
 		const [ values, setValues ] = useState( () => toValues( item ) );
 		const [ problems, setProblems ] = useState( NO_PROBLEMS );
 		const [ busy, setBusy ] = useState( false );
@@ -500,7 +521,7 @@
 		// Save is at the bottom: take the person to the first field to fix, which may be out of view.
 		useEffect( () => {
 			const first = form.current.querySelector( '.has-problem' );
-			const control = first && first.querySelector( 'input, textarea, button' );
+			const control = first && first.querySelector( 'input, textarea, select, button' );
 			if ( control ) {
 				control.focus( { preventScroll: true } );
 				first.scrollIntoView( { block: 'center' } );
@@ -545,6 +566,7 @@
 
 		async function saveDetails() {
 			const donor = await donorToSave( values[ DONOR ], whenDonors );
+			const packageId = packageToSave( item, values[ PACKAGE ], packages.list );
 			return saveItem( item.id, {
 				...( item.id ? {} : { status: 'publish' } ),
 				...( donor.name ? { [ NEW_DONOR_NAME ]: donor.name } : {} ),
@@ -558,6 +580,7 @@
 					[ ESTIMATED_VALUE ]: values[ ESTIMATED_VALUE ].trim(),
 					[ STATUS ]: values[ STATUS ],
 					[ LOCATION ]: values[ LOCATION ],
+					...( packageId === null ? {} : { [ PACKAGE ]: packageId } ),
 				},
 			} );
 		}
@@ -595,7 +618,11 @@
 				}
 				setSaved( true );
 			} catch ( error ) {
-				setProblems( detailsSaved ? toPhotoProblems( error ) : toProblems( error ) );
+				const found = detailsSaved ? toPhotoProblems( error ) : toProblems( error );
+				setProblems( found );
+				if ( found.fields[ PACKAGE ] ) {
+					packages.reload(); // The Packages offered are out of date.
+				}
 			} finally {
 				setBusy( false );
 			}
@@ -710,7 +737,7 @@
 			el(
 				'div',
 				{ className: 'mhba-auction-catalogue__form-head' },
-				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__back', onClick: onClose }, __( '← Items', 'mhba-auction-tracker' ) ),
+				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__back', onClick: onClose }, '← ' + backLabel ),
 				el(
 					'h2',
 					{ className: 'mhba-auction-catalogue__form-title' },
@@ -741,6 +768,12 @@
 			),
 			field( STATUS, __( 'Pledged or Received', 'mhba-auction-tracker' ), statusButtons ),
 			field( LOCATION, __( 'Where the Item is now', 'mhba-auction-tracker' ), box( LOCATION, 'input', { type: 'text' } ) ),
+			field(
+				PACKAGE,
+				__( 'Package', 'mhba-auction-tracker' ),
+				( tied ) => el( PackageChoice, { input: tied, row: item, value: values[ PACKAGE ], packages, onChange: ( value ) => changeField( PACKAGE, value ) } ),
+				packageHint( values[ PACKAGE ], packages )
+			),
 			// Just above Save, where the eye is after tapping it.
 			problems.form && el( 'p', { className: 'mhba-auction-catalogue__error', role: 'alert' }, problems.form ),
 			saved && el( 'p', { className: 'mhba-auction-catalogue__saved', role: 'status' }, __( 'Saved.', 'mhba-auction-tracker' ) ),
@@ -949,7 +982,8 @@
 	}
 
 	/**
-	 * One Event's Items: search, the list, and the open Item's form.
+	 * One Event's Items: search, the list or the Packages view, and the open
+	 * Item's form.
 	 *
 	 * @param {Object} props
 	 * @param {number} props.eventId The Event's term ID.
@@ -960,6 +994,7 @@
 		const [ query, setQuery ] = useState( '' );
 		const [ filter, setFilter ] = useState( 'all' );
 		const [ selected, setSelected ] = useState( selectedFromUrl );
+		const [ view, setView ] = useState( viewFromUrl );
 		// A fresh form each time one is opened, even for the same Item.
 		const [ formKey, setFormKey ] = useState( 0 );
 		// Set when ?item= named an Item that isn't in the list (deleted, in another Event, or a bad link).
@@ -980,6 +1015,7 @@
 		useEffect( () => {
 			const onPop = () => {
 				setSelected( selectedFromUrl() );
+				setView( viewFromUrl() );
 				setNotFound( false );
 				setFormKey( ( k ) => k + 1 );
 			};
@@ -1004,6 +1040,7 @@
 
 		// The Donors are only for the form, so they load when the first one opens.
 		const formOpened = selected !== null;
+		const packages = usePackages( { fetchAll, eventId, wanted: formOpened || view === 'packages', rows } );
 		useEffect( () => {
 			if ( formOpened && ! donorsLoading.current ) {
 				donorsLoading.current = fetchDonors().catch( () => {
@@ -1034,6 +1071,21 @@
 			setFormKey( formKey + 1 );
 			setNotFound( false );
 			selectInUrl( id, false, selected === null );
+		}
+
+		function showView( next ) {
+			if ( next === view ) {
+				return;
+			}
+			setView( next );
+			setNotFound( false );
+			const url = new URL( window.location.href );
+			if ( next === 'items' ) {
+				url.searchParams.delete( 'view' );
+			} else {
+				url.searchParams.set( 'view', next );
+			}
+			window.history.pushState( { item: selected, fromList: false }, '', url );
 		}
 
 		/**
@@ -1096,6 +1148,39 @@
 			empty = __( 'No Items match.', 'mhba-auction-tracker' );
 		}
 
+		const itemsList = el(
+			wp.element.Fragment,
+			null,
+			el( 'input', {
+				className: 'mhba-auction-catalogue__search',
+				type: 'search',
+				value: query,
+				onChange: ( e ) => setQuery( e.target.value ),
+				placeholder: __( 'Search Items, Donors, #number or P-number', 'mhba-auction-tracker' ),
+				'aria-label': __( 'Search Items', 'mhba-auction-tracker' ),
+			} ),
+			el(
+				'div',
+				{ className: 'mhba-auction-catalogue__chips', role: 'group', 'aria-label': __( 'Show', 'mhba-auction-tracker' ) },
+				chips.map( ( [ key, label ] ) =>
+					el(
+						'button',
+						{ key, type: 'button', 'aria-pressed': filter === key, onClick: () => setFilter( key ) },
+						label,
+						' ',
+						el( 'span', { className: 'mhba-auction-catalogue__count' }, counts[ key ] )
+					)
+				)
+			),
+			empty
+				? el( 'p', { className: 'mhba-auction-catalogue__message' }, empty )
+				: el(
+					'ul',
+					{ className: 'mhba-auction-catalogue__items' },
+					shown.map( ( row ) => el( Row, { key: row.id, row, open: row.id === selected, onOpen: () => openItem( row.id ) } ) )
+				)
+		);
+
 		return el(
 			'div',
 			{ className: 'mhba-auction-catalogue__layout' + ( item ? ' is-form-open' : '' ) },
@@ -1103,25 +1188,11 @@
 				'div',
 				{ className: 'mhba-auction-catalogue__list-side' },
 				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__add', onClick: () => openItem( NEW_ITEM ) }, __( '+ Add Item', 'mhba-auction-tracker' ) ),
-				el( 'input', {
-					className: 'mhba-auction-catalogue__search',
-					type: 'search',
-					value: query,
-					onChange: ( e ) => setQuery( e.target.value ),
-					placeholder: __( 'Search Items, Donors, #number or P-number', 'mhba-auction-tracker' ),
-					'aria-label': __( 'Search Items', 'mhba-auction-tracker' ),
-				} ),
 				el(
 					'div',
-					{ className: 'mhba-auction-catalogue__chips', role: 'group', 'aria-label': __( 'Show', 'mhba-auction-tracker' ) },
-					chips.map( ( [ key, label ] ) =>
-						el(
-							'button',
-							{ key, type: 'button', 'aria-pressed': filter === key, onClick: () => setFilter( key ) },
-							label,
-							' ',
-							el( 'span', { className: 'mhba-auction-catalogue__count' }, counts[ key ] )
-						)
+					{ className: 'mhba-auction-catalogue__chips', role: 'group', 'aria-label': __( 'View', 'mhba-auction-tracker' ) },
+					Object.entries( VIEWS ).map( ( [ key, label ] ) =>
+						el( 'button', { key, type: 'button', 'aria-pressed': view === key, onClick: () => showView( key ) }, label )
 					)
 				),
 				notFound &&
@@ -1130,19 +1201,15 @@
 						{ className: 'mhba-auction-catalogue__error', role: 'alert' },
 						__( "That Item isn't in this Event. It may have been deleted.", 'mhba-auction-tracker' )
 					),
-				empty
-					? el( 'p', { className: 'mhba-auction-catalogue__message' }, empty )
-					: el(
-						'ul',
-						{ className: 'mhba-auction-catalogue__items' },
-						shown.map( ( row ) => el( Row, { key: row.id, row, open: row.id === selected, onOpen: () => openItem( row.id ) } ) )
-					)
+				view === 'packages'
+					? el( PackagesView, { packages, openItem: selected, onOpen: openItem } )
+					: itemsList
 			),
 			el(
 				'div',
 				{ ref: detail, className: 'mhba-auction-catalogue__detail' },
 				item
-					? el( ItemForm, { key: formKey, item, donors, donorsError, whenDonors: () => donorsLoading.current, onSaved: saved, onClose: close } )
+					? el( ItemForm, { key: formKey, item, donors, donorsError, whenDonors: () => donorsLoading.current, packages, backLabel: VIEWS[ view ], onSaved: saved, onClose: close } )
 					: el( 'p', { className: 'mhba-auction-catalogue__message' }, __( 'Choose an Item to edit.', 'mhba-auction-tracker' ) )
 			)
 		);

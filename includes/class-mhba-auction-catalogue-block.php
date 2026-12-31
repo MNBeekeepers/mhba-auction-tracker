@@ -17,6 +17,25 @@ class MHBA_Auction_Catalogue_Block extends MHBA_Auction_Page_Block {
 
 	const SCRIPT = 'mhba-auction-catalogue-view';
 
+	/** Script handle of the Packages view and choice (packages.js), which view.js depends on. */
+	const PACKAGES_SCRIPT = 'mhba-auction-catalogue-packages';
+
+	/**
+	 * Registers packages.js too; it loads with view.js, so for managers only.
+	 */
+	public static function register_script(): void {
+		$asset = require MHBA_AUCTION_DIR . 'blocks/' . self::AREA . '/packages.asset.php';
+		wp_register_script(
+			self::PACKAGES_SCRIPT,
+			plugins_url( 'blocks/' . self::AREA . '/packages.js', MHBA_AUCTION_FILE ),
+			$asset['dependencies'],
+			$asset['version'],
+			array( 'in_footer' => true )
+		);
+		wp_set_script_translations( self::PACKAGES_SCRIPT, 'mhba-auction-tracker' );
+		parent::register_script();
+	}
+
 	protected static function log_in_message(): string {
 		return __( 'Please log in to see the Auction catalogue.', 'mhba-auction-tracker' );
 	}
