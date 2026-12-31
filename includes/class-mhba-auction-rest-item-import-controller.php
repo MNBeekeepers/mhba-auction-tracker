@@ -124,26 +124,23 @@ class MHBA_Auction_REST_Item_Import_Controller {
 		}
 
 		$duplicates = new MHBA_Auction_Item_Duplicates( $event_id );
-		$donor_ids  = array(); // The Donor each name finds, null if none, so each is looked up once.
+		$donor_ids  = array();
 		$rows       = array();
 		foreach ( $read['rows'] as $row ) {
-			$donor = $row['item']['donor'];
-			if ( ! array_key_exists( $donor, $donor_ids ) ) {
-				$donor_ids[ $donor ] = MHBA_Auction_Donors::find_by_name( $donor );
-			}
+			$donor_id = self::donor_id( $row['item']['donor'], $donor_ids );
 			$problems = $row['spilled']
 				? array( __( 'This row has something in a column with no heading. If a comma in one of its cells moved the rest along, put that cell in quotes; otherwise give the column a heading.', 'mhba-auction-tracker' ) )
 				: self::problems( $row['item'], $event_id );
 
 			// A row with a problem won't be added, so it isn't a duplicate and nothing is one of it.
-			$duplicate_of = $problems ? null : $duplicates->find( $row['item'], $donor_ids[ $donor ] );
+			$duplicate_of = $problems ? null : $duplicates->find( $row['item'], $donor_id );
 			if ( ! $problems ) {
-				$duplicates->add_row( $row['row'], $row['item'], $donor_ids[ $donor ] );
+				$duplicates->add_row( $row['row'], $row['item'], $donor_id );
 			}
 			$rows[] = array(
 				'row'          => $row['row'],
 				'item'         => $row['item'],
-				'new_donor'    => '' !== $donor && null === $donor_ids[ $donor ],
+				'new_donor'    => '' !== $row['item']['donor'] && null === $donor_id,
 				'problems'     => $problems,
 				'duplicate_of' => $duplicate_of,
 			);
@@ -176,11 +173,13 @@ class MHBA_Auction_REST_Item_Import_Controller {
 		$added      = array();
 		$skipped    = array();
 		$duplicates = array();
+		$donor_ids  = array();
 		foreach ( $request['rows'] as $row ) {
 			$item         = MHBA_Auction_Item_CSV::item( $row['item'] );
 			$problems     = self::problems( $item, $event_id );
 			$approved     = ! empty( $row['import_anyway'] );
-			$duplicate_of = $problems || $approved ? null : $known->find( $item, MHBA_Auction_Donors::find_by_name( $item['donor'] ) );
+			$donor_id     = self::donor_id( $item['donor'], $donor_ids );
+			$duplicate_of = $problems || $approved ? null : $known->find( $item, $donor_id );
 			if ( $duplicate_of ) {
 				$duplicates[] = array(
 					'row'          => (int) $row['row'],
@@ -188,14 +187,16 @@ class MHBA_Auction_REST_Item_Import_Controller {
 				);
 				continue;
 			}
-			$item_id = $problems ? 0 : self::add( $item, $event_id );
+			if ( ! $problems && '' !== $item['donor'] && ! $donor_id ) {
+				$donor_id = self::make_donor( $item['donor'], $donor_ids );
+			}
+			$item_id = $problems ? 0 : self::add( $item, $event_id, $donor_id );
 			if ( $item_id ) {
 				$added[] = array(
 					'row' => (int) $row['row'],
 					'id'  => $item_id,
 				);
-				// Its Donor may have been made just now, so it's looked up afresh.
-				$known->add_row( (int) $row['row'], $item, MHBA_Auction_Donors::find_by_name( $item['donor'] ) );
+				$known->add_row( (int) $row['row'], $item, $donor_id );
 				continue;
 			}
 			$skipped[] = array(
@@ -251,17 +252,43 @@ class MHBA_Auction_REST_Item_Import_Controller {
 	}
 
 	/**
-	 * Saves a row that has no problems as a new Item, making its Donor if
-	 * need be. Saving an Item numbers it and puts it in a Package of one.
+	 * The Donor with a row's name, null if there isn't one. Each name is
+	 * looked up once a request, whatever its case, as find_by_name ignores it.
+	 *
+	 * @param string              $name      The name, as MHBA_Auction_Item_CSV reads it.
+	 * @param array<string, ?int> $donor_ids What the names so far found.
+	 */
+	private static function donor_id( string $name, array &$donor_ids ): ?int {
+		$key = mb_strtolower( $name );
+		if ( ! array_key_exists( $key, $donor_ids ) ) {
+			$donor_ids[ $key ] = MHBA_Auction_Donors::find_by_name( $name );
+		}
+		return $donor_ids[ $key ];
+	}
+
+	/**
+	 * Makes the Donor a row names, for later rows to find too. Null if it couldn't be made.
+	 *
+	 * @param string              $name      A name donor_id() found no Donor for.
+	 * @param array<string, ?int> $donor_ids What the names so far found.
+	 */
+	private static function make_donor( string $name, array &$donor_ids ): ?int {
+		$donor_ids[ mb_strtolower( $name ) ] = MHBA_Auction_Donors::create_named( $name );
+		return $donor_ids[ mb_strtolower( $name ) ];
+	}
+
+	/**
+	 * Saves a row that has no problems as a new Item. Saving an Item numbers
+	 * it and puts it in a Package of one.
 	 *
 	 * @param array<string, string> $item     The row.
 	 * @param int                   $event_id The Event it goes into.
+	 * @param int|null              $donor_id The Donor it names, null if it names none or it couldn't be made.
 	 * @return int The Item's ID, 0 if it couldn't be saved.
 	 */
-	private static function add( array $item, int $event_id ): int {
+	private static function add( array $item, int $event_id, ?int $donor_id ): int {
 		$meta = self::meta( $item );
 		if ( '' !== $item['donor'] ) {
-			$donor_id = MHBA_Auction_Donors::find_or_create_by_name( $item['donor'] );
 			if ( ! $donor_id ) {
 				return 0; // Not the Anonymous Donor: the row names one.
 			}

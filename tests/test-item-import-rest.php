@@ -498,6 +498,30 @@ class Test_MHBA_Auction_Item_Import_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( 'Two & a half', get_post( $added[1]['id'] )->post_title );
 	}
 
+	public function test_confirm_looks_up_each_donor_name_once() {
+		$lookups = 0;
+		add_filter(
+			'query',
+			static function ( $sql ) use ( &$lookups ) {
+				global $wpdb;
+				$lookups += (int) str_contains( $sql, "SELECT ID, post_title FROM {$wpdb->posts} WHERE post_type = '" . MHBA_Auction_Donors::POST_TYPE . "'" );
+				return $sql;
+			}
+		);
+		$rows = array();
+		foreach ( array( 'New Apiary', 'NEW apiary', 'Other Apiary', 'New Apiary', '' ) as $i => $donor ) {
+			$rows[ $i + 2 ] = array(
+				'donor'       => $donor,
+				'description' => array( 'Smoker', 'Mittens', 'Veil', 'Honey', 'Wax' )[ $i ],
+			);
+		}
+
+		$this->assertCount( 5, $this->confirm( $rows )->get_data()['added'] );
+
+		$this->assertSame( 2, $lookups );
+		$this->assertCount( 3, self::saved( MHBA_Auction_Donors::POST_TYPE ), 'The two named, and the Anonymous Donor.' );
+	}
+
 	public function test_rows_with_no_donor_or_one_called_anonymous_get_the_anonymous_donor() {
 		$added = $this->confirm(
 			array(
