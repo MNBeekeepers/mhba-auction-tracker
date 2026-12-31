@@ -44,6 +44,14 @@
 	// text itself won't do: a typed number would be taken for a Donor's ID.
 	const NOT_A_DONOR = -1;
 
+	// Sent with no Donor ID when what's typed isn't an existing Donor: Item intake finds or makes
+	// the Donor by this name when it saves the Item.
+	const NEW_DONOR_NAME = 'mhba_auction_new_donor_name';
+
+	// The open "Item" while a new one is being added, in the URL as ?item=new.
+	const NEW_ITEM = 'new';
+	const BLANK_ROW = { id: 0, number: 0, title: '', donorId: 0, donor: '', value: 0, quantity: 1, status: 'pledged', location: '', packageLabel: '' };
+
 	const NO_PROBLEMS = { fields: {}, form: '' };
 
 	const money = new Intl.NumberFormat( 'en-US', { style: 'currency', currency: 'USD' } );
@@ -151,7 +159,11 @@
 	 * The open Item's ID from the URL, or null for none.
 	 */
 	function selectedFromUrl() {
-		const id = Number( new URLSearchParams( window.location.search ).get( 'item' ) );
+		const param = new URLSearchParams( window.location.search ).get( 'item' );
+		if ( param === NEW_ITEM ) {
+			return NEW_ITEM;
+		}
+		const id = Number( param );
 		return id > 0 ? id : null;
 	}
 
@@ -166,7 +178,7 @@
 	/**
 	 * Puts the open Item in the URL, so the back button and bookmarks work.
 	 *
-	 * @param {number|null} selected An Item's ID, or null.
+	 * @param {number|string|null} selected An Item's ID, NEW_ITEM, or null.
 	 * @param {boolean}     replace  Replace this history entry rather than add one.
 	 * @param {boolean}     fromList The form was opened from the list (see openedFromList).
 	 */
@@ -236,23 +248,48 @@
 	}
 
 	/**
-	 * The Donor ID to save for what's in the Donor box: the Donor picked, the
-	 * one Donor with exactly the name typed, or 0 (the Anonymous Donor) if empty.
+	 * A typed name as Donors are matched: spaces trimmed and made one, case ignored.
+	 *
+	 * @param {string} text The Donor box's text.
+	 */
+	function normalised( text ) {
+		return text.replace( /\s+/g, ' ' ).trim().toLowerCase();
+	}
+
+	/**
+	 * The Donors whose name is what's typed in the Donor box, when none is picked.
+	 *
+	 * @param {{id: number, text: string}} value  The Donor box.
+	 * @param {Object[]}                   donors Every Donor.
+	 * @return {Object[]} The Donors with that name.
+	 */
+	function donorsNamed( value, donors ) {
+		const typed = normalised( value.text );
+		return typed && ! value.id ? donors.filter( ( d ) => normalised( d.name ) === typed ) : [];
+	}
+
+	/**
+	 * The Donor details to save for what's in the Donor box: the Donor picked,
+	 * the one Donor with the name typed, no Donor (the Anonymous Donor) if
+	 * empty, or the typed name for Item intake to make a Donor from.
 	 *
 	 * @param {{id: number, text: string}} value      The Donor box.
 	 * @param {Function}                   whenDonors Returns a promise of every Donor: Save can be tapped before they load.
-	 * @return {Promise<number>} The Donor's ID.
+	 * @return {Promise<Object>} The Donor's ID, plus the name to make one from if there's none.
 	 */
 	async function donorToSave( value, whenDonors ) {
-		const typed = value.text.trim().toLowerCase();
-		if ( ! typed ) {
-			return 0;
+		if ( ! normalised( value.text ) ) {
+			return { id: 0 };
 		}
 		if ( value.id ) {
-			return value.id;
+			return { id: value.id };
 		}
-		const named = ( await whenDonors() ).filter( ( d ) => d.name.toLowerCase() === typed );
-		return named.length === 1 ? named[ 0 ].id : NOT_A_DONOR;
+		const named = donorsNamed( value, await whenDonors() );
+		if ( named.length === 1 ) {
+			return { id: named[ 0 ].id };
+		}
+		// Several share the name: the box asks for one to be picked, and Item intake refuses until it is.
+		return named.length ? { id: NOT_A_DONOR } : { id: 0, name: value.text };
 	}
 
 	/**
@@ -387,15 +424,17 @@
 			setSaved( false );
 			setProblems( NO_PROBLEMS );
 			donorToSave( values[ DONOR ], whenDonors )
-				.then( ( donorId ) =>
+				.then( ( donor ) =>
 					wp.apiFetch( {
-						path: wp.url.addQueryArgs( ITEMS_ROUTE + '/' + item.id, { context: 'edit', _fields: FIELDS.join( ',' ) } ),
+						path: wp.url.addQueryArgs( ITEMS_ROUTE + ( item.id ? '/' + item.id : '' ), { context: 'edit', _fields: FIELDS.join( ',' ) } ),
 						method: 'POST',
 						data: {
+							...( item.id ? {} : { status: 'publish' } ),
+							...( donor.name ? { [ NEW_DONOR_NAME ]: donor.name } : {} ),
 							[ TITLE ]: values[ TITLE ],
 							// As typed, so Item intake judges it and can say what's wrong.
 							meta: {
-								[ DONOR ]: donorId,
+								[ DONOR ]: donor.id,
 								[ QUANTITY ]: values[ QUANTITY ].trim(),
 								[ ESTIMATED_VALUE ]: values[ ESTIMATED_VALUE ].trim(),
 								[ STATUS ]: values[ STATUS ],
@@ -461,6 +500,20 @@
 			);
 		}
 
+		/**
+		 * The line under the Donor box: what Save will do with what's typed.
+		 */
+		function donorHint() {
+			const named = donors ? donorsNamed( values[ DONOR ], donors ) : [];
+			if ( donors && normalised( values[ DONOR ].text ) && ! values[ DONOR ].id && ! named.length ) {
+				return sprintf( /* translators: %s: the name typed. */ __( 'New Donor ‘%s’ will be created when you save.', 'mhba-auction-tracker' ), values[ DONOR ].text.trim() );
+			}
+			if ( named.length > 1 ) {
+				return __( 'More than one Donor has this name. Pick one from the list.', 'mhba-auction-tracker' );
+			}
+			return __( 'Type to find a Donor, or type a new name. Leave empty for the Anonymous Donor.', 'mhba-auction-tracker' );
+		}
+
 		return el(
 			'form',
 			// noValidate: Item intake checks every detail, and its messages show beside the fields.
@@ -474,7 +527,7 @@
 					{ className: 'mhba-auction-catalogue__form-title' },
 					item.number
 						? sprintf( /* translators: %d: the Item number. */ __( 'Item #%d', 'mhba-auction-tracker' ), item.number )
-						: __( 'Item', 'mhba-auction-tracker' )
+						: __( 'New Item', 'mhba-auction-tracker' )
 				)
 			),
 			field( TITLE, __( 'Description', 'mhba-auction-tracker' ), box( TITLE, 'textarea', { rows: 2 } ) ),
@@ -482,7 +535,7 @@
 				DONOR,
 				__( 'Donor', 'mhba-auction-tracker' ),
 				( tied ) => el( DonorBox, { input: tied, value: values[ DONOR ], donors, onChange: ( value ) => changeField( DONOR, value ) } ),
-				donorsError || __( 'Type to find a Donor. Leave empty for the Anonymous Donor.', 'mhba-auction-tracker' )
+				donorsError || donorHint()
 			),
 			el(
 				'div',
@@ -704,7 +757,7 @@
 				el( window.mhbaAuction.ItemImport, { current: event, config: importConfig, fetchEvents, onAdded: () => setImports( ( n ) => n + 1 ) } ),
 			event.id
 				? el( Catalogue, { key: event.id, eventId: event.id, imports } )
-				: el( 'p', { className: 'mhba-auction-catalogue__message' }, __( 'Add an Event to start cataloguing.', 'mhba-auction-tracker' ) )
+				: el( 'p', { className: 'mhba-auction-catalogue__message' }, __( "Items can't be added until there is a Current Event. Add an Event to start cataloguing.", 'mhba-auction-tracker' ) )
 		);
 	}
 
@@ -748,7 +801,7 @@
 		}, [] );
 
 		useEffect( () => {
-			if ( rows && selected !== null && ! rows.some( ( r ) => r.id === selected ) ) {
+			if ( rows && selected !== null && selected !== NEW_ITEM && ! rows.some( ( r ) => r.id === selected ) ) {
 				setSelected( null );
 				selectInUrl( null, true, false );
 				setNotFound( true );
@@ -804,9 +857,19 @@
 			selectInUrl( null, true, false );
 		}
 
-		// May land after another Item was opened: it only changes the list.
+		// May land after another Item was opened: it only changes the list, except that
+		// an Item just added is now the open one, so the next Save changes it.
 		function saved( row ) {
-			setRows( ( current ) => current.map( ( r ) => ( r.id === row.id ? row : r ) ) );
+			setRows( ( current ) => ( current.some( ( r ) => r.id === row.id ) ? current : [ ...current, row ].sort( ( a, b ) => a.number - b.number ) ).map( ( r ) => ( r.id === row.id ? row : r ) ) );
+			if ( selected === NEW_ITEM ) {
+				setSelected( row.id );
+				selectInUrl( row.id, true, openedFromList() );
+			}
+			// A Donor made by this save should be in the Donor box from now on.
+			if ( row.donorId && donors && ! donors.some( ( d ) => d.id === row.donorId ) ) {
+				donorsLoading.current = fetchDonors().catch( () => donors );
+				donorsLoading.current.then( setDonors );
+			}
 		}
 
 		const counts = useMemo( () => {
@@ -829,7 +892,7 @@
 		const shown = rows.filter( ( r ) => ( filter === 'all' || r.status === filter ) && matches( r, q ) );
 		const chips = [ [ 'all', __( 'All', 'mhba-auction-tracker' ) ], ...Object.entries( STATUS_LABELS ) ];
 
-		const item = rows.find( ( r ) => r.id === selected );
+		const item = selected === NEW_ITEM ? BLANK_ROW : rows.find( ( r ) => r.id === selected );
 
 		let empty = null;
 		if ( ! rows.length ) {
@@ -844,6 +907,7 @@
 			el(
 				'div',
 				{ className: 'mhba-auction-catalogue__list-side' },
+					el( 'button', { type: 'button', className: 'mhba-auction-catalogue__add', onClick: () => openItem( NEW_ITEM ) }, __( '+ Add Item', 'mhba-auction-tracker' ) ),
 				el( 'input', {
 					className: 'mhba-auction-catalogue__search',
 					type: 'search',

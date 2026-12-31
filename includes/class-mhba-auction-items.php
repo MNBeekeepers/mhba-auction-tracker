@@ -36,6 +36,9 @@ class MHBA_Auction_Items {
 	/** Query var marking an Items query whose Donors and Packages are loaded with it. */
 	const WITH_DONORS_AND_PACKAGES = 'mhba_auction_with_donors_and_packages';
 
+	/** Request field: the name of a Donor to find or make, for the Item's Donor (see link_typed_donor). */
+	const NEW_DONOR_NAME_PARAM = 'mhba_auction_new_donor_name';
+
 	const PLEDGED  = 'pledged';
 	const RECEIVED = 'received';
 
@@ -45,6 +48,7 @@ class MHBA_Auction_Items {
 		add_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( __CLASS__, 'start_numbering' ) );
 		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 4 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
+		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'link_typed_donor' ), 20, 2 );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_description_as_plain_text' ), 10, 3 );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_list_fields' ) );
 		add_filter( 'rest_' . self::POST_TYPE . '_query', array( __CLASS__, 'load_donors_and_packages_with_rest_lists' ) );
@@ -354,6 +358,37 @@ class MHBA_Auction_Items {
 				'params' => $problems,
 			)
 		);
+	}
+
+	/**
+	 * A request may carry a typed Donor name instead of a Donor: find the
+	 * Donor with that name or make one, and save the Item with it. Runs after
+	 * reject_invalid_request, so nothing is made unless the whole Item passed
+	 * Item intake. A Donor picked by ID wins over a typed name.
+	 *
+	 * @param stdClass|WP_Error $prepared_post The post about to be saved.
+	 * @param WP_REST_Request   $request       The request.
+	 * @return stdClass|WP_Error
+	 */
+	public static function link_typed_donor( $prepared_post, $request ) {
+		$name = $request[ self::NEW_DONOR_NAME_PARAM ];
+		if ( is_wp_error( $prepared_post ) || ! is_string( $name ) || '' === MHBA_Auction_Donors::clean_name( $name ) ) {
+			return $prepared_post;
+		}
+		$meta = is_array( $request['meta'] ) ? $request['meta'] : array();
+		if ( ! empty( $meta[ self::DONOR ] ) ) {
+			return $prepared_post;
+		}
+		if ( ! current_user_can( MHBA_Auction_Capabilities::MANAGE ) ) {
+			return new WP_Error( 'rest_cannot_create', __( 'Sorry, you are not allowed to create Donors.', 'mhba-auction-tracker' ), array( 'status' => rest_authorization_required_code() ) );
+		}
+		$donor_id = MHBA_Auction_Donors::find_or_create_by_name( $name );
+		if ( ! $donor_id ) {
+			return new WP_Error( 'rest_invalid_param', __( 'The Donor could not be created.', 'mhba-auction-tracker' ), array( 'status' => 500 ) );
+		}
+		$meta[ self::DONOR ] = $donor_id;
+		$request['meta']     = $meta;
+		return $prepared_post;
 	}
 
 	/**
