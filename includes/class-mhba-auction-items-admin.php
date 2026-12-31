@@ -121,7 +121,7 @@ class MHBA_Auction_Items_Admin {
 		$donors = get_posts(
 			array(
 				'post_type'              => MHBA_Auction_Donors::POST_TYPE,
-				'post_status'            => array( 'publish', 'draft', 'pending', 'private' ),
+				'post_status'            => MHBA_Auction_Items::OUTSIDE_TRASH,
 				'orderby'                => 'title',
 				'order'                  => 'ASC',
 				'posts_per_page'         => -1,
@@ -170,7 +170,7 @@ class MHBA_Auction_Items_Admin {
 		$packages = ! $event_id ? array( $package_id ) : get_posts(
 			array(
 				'post_type'              => MHBA_Auction_Packages::POST_TYPE,
-				'post_status'            => MHBA_Auction_Packages::OPEN_STATUSES,
+				'post_status'            => MHBA_Auction_Items::OUTSIDE_TRASH,
 				'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- one Event's Packages.
 					array(
 						'taxonomy' => MHBA_Auction_Events::TAXONOMY,

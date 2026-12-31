@@ -23,9 +23,6 @@ class MHBA_Auction_Packages {
 	/** Event term meta: the last Package number handed out in that Event. */
 	const LAST_NUMBER = 'mhba_auction_last_package_number';
 
-	/** The statuses of Packages an Item can move into (not the Trash, not auto-drafts). */
-	const OPEN_STATUSES = array( 'publish', 'draft', 'pending', 'private' );
-
 	/**
 	 * Packages of Items being deleted, by Item ID: the Item's meta is gone
 	 * by the time it's deleted, so its Package is noted just before.
@@ -465,7 +462,7 @@ class MHBA_Auction_Packages {
 			return null;
 		}
 		$package = $package_id > 0 ? get_post( $package_id ) : null;
-		if ( ! $package || self::POST_TYPE !== $package->post_type || ! in_array( $package->post_status, self::OPEN_STATUSES, true ) ) {
+		if ( ! $package || self::POST_TYPE !== $package->post_type || ! in_array( $package->post_status, MHBA_Auction_Items::OUTSIDE_TRASH, true ) ) {
 			return __( 'Please choose one of the Packages.', 'mhba-auction-tracker' );
 		}
 		if ( MHBA_Auction_Items::event_id( $package_id ) !== $event_id ) {

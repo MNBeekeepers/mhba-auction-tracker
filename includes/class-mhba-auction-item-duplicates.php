@@ -62,7 +62,7 @@ class MHBA_Auction_Item_Duplicates {
 		$items = get_posts(
 			array(
 				'post_type'              => MHBA_Auction_Items::POST_TYPE,
-				'post_status'            => array( 'publish', 'draft', 'pending', 'private' ),
+				'post_status'            => MHBA_Auction_Items::OUTSIDE_TRASH,
 				'numberposts'            => -1,
 				'orderby'                => 'ID',
 				'order'                  => 'ASC',
@@ -89,7 +89,7 @@ class MHBA_Auction_Item_Duplicates {
 	}
 
 	/**
-	 * What a row looks like a duplicate of, or null: an Item (its number) or
+	 * What a row is a likely duplicate of, or null: an Item (its number) or
 	 * an earlier row (its row number), with its description.
 	 *
 	 * @param array<string, string> $item     The row, as MHBA_Auction_Item_CSV reads it.

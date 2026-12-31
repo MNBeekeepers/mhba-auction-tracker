@@ -36,6 +36,9 @@ class MHBA_Auction_Items {
 	/** The Item's photo (attachment ID): its featured image, under the name REST gives it. */
 	const PHOTO = 'featured_media';
 
+	/** Every catalogue record outside the Trash, auto-drafts aside: the statuses Items, Packages and Donors are looked for in. */
+	const OUTSIDE_TRASH = array( 'publish', 'draft', 'pending', 'private' );
+
 	/** Query var marking an Items query whose Donors and Packages are loaded with it. */
 	const WITH_DONORS_AND_PACKAGES = 'mhba_auction_with_donors_and_packages';
 
@@ -296,7 +299,8 @@ class MHBA_Auction_Items {
 		}
 		// meta_value is text: compare it as text, so MySQL needn't cast every row.
 		$placeholders = implode( ',', array_fill( 0, count( $donor_ids ), '%s' ) );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- one %s per Donor ID, built above; a grouped count has no core API.
+		$statuses     = implode( ',', array_fill( 0, count( self::OUTSIDE_TRASH ), '%s' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- one %s per Donor ID and per status, built above; a grouped count has no core API.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT donor.meta_value AS donor_id, COUNT(*) AS items
@@ -306,10 +310,10 @@ class MHBA_Auction_Items {
 				WHERE donor.meta_key = %s
 					AND donor.meta_value IN ({$placeholders})
 					AND item.post_type = %s
-					AND item.post_status IN ('publish', 'draft', 'pending', 'private')
+					AND item.post_status IN ({$statuses})
 					AND event.term_taxonomy_id = %d
 				GROUP BY donor.meta_value",
-				array_merge( array( self::DONOR ), array_map( 'strval', $donor_ids ), array( self::POST_TYPE, $event->term_taxonomy_id ) )
+				array_merge( array( self::DONOR ), array_map( 'strval', $donor_ids ), array( self::POST_TYPE ), self::OUTSIDE_TRASH, array( $event->term_taxonomy_id ) )
 			)
 		);
 		// phpcs:enable
