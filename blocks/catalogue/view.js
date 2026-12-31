@@ -820,6 +820,20 @@
 			}
 		}, [ formOpened ] );
 
+		// Gets the Donors again; if that fails, the form keeps the ones it has.
+		function reloadDonors() {
+			const before = donorsLoading.current;
+			donorsLoading.current = fetchDonors().catch( () => before );
+			donorsLoading.current.then( setDonors );
+		}
+
+		// An import may have made Donors. If no form has been opened yet, the first one loads them.
+		useEffect( () => {
+			if ( imports && donorsLoading.current ) {
+				reloadDonors();
+			}
+		}, [ imports ] );
+
 		// On a phone the form replaces the list: start it at its top, and come back to the same place in the list.
 		useLayoutEffect( () => {
 			if ( ! isPhone() ) {
@@ -867,8 +881,7 @@
 			}
 			// A Donor made by this save should be in the Donor box from now on.
 			if ( row.donorId && donors && ! donors.some( ( d ) => d.id === row.donorId ) ) {
-				donorsLoading.current = fetchDonors().catch( () => donors );
-				donorsLoading.current.then( setDonors );
+				reloadDonors();
 			}
 		}
 
