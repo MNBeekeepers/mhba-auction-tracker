@@ -205,6 +205,10 @@
 		return window.matchMedia( '(max-width: 799px)' ).matches;
 	}
 
+	function isTouch() {
+		return window.matchMedia( '(pointer: coarse)' ).matches;
+	}
+
 	/**
 	 * A refused save as messages by field, plus one for the form as a whole,
 	 * shown by Save. Item intake names every field with a problem in data.params.
@@ -490,6 +494,7 @@
 		const [ readingPhoto, setReadingPhoto ] = useState( false );
 		const form = useRef( null );
 		const photoInput = useRef( null );
+		const cameraInput = useRef( null );
 		const photo = values[ PHOTO ];
 
 		// Save is at the bottom: take the person to the first field to fix, which may be out of view.
@@ -644,22 +649,33 @@
 		}
 
 		/**
-		 * The photo and its buttons. With no `capture` on the file input, a phone
-		 * offers its camera and its photo library; a laptop opens a file picker.
+		 * The photo and its buttons. A touch device gets a button for its camera
+		 * (`capture`) and one for its photos, because some Android versions offer
+		 * only the photos without `capture`. A laptop's one button opens a file picker.
 		 */
 		function photoControl( tied ) {
-			const idle = photo.url ? __( 'Replace photo', 'mhba-auction-tracker' ) : __( 'Add a photo', 'mhba-auction-tracker' );
+			const add = photo.url ? __( 'Replace photo', 'mhba-auction-tracker' ) : __( 'Add a photo', 'mhba-auction-tracker' );
+			const ways = isTouch()
+				? [
+					[ cameraInput, __( 'Take a photo', 'mhba-auction-tracker' ) ],
+					[ photoInput, __( 'Choose a photo', 'mhba-auction-tracker' ) ],
+				]
+				: [ [ photoInput, add ] ];
+			const picker = { type: 'file', accept: 'image/*', hidden: true, onChange: pickPhoto };
 			return el(
 				'div',
-				{ className: 'mhba-auction-catalogue__photo' },
+				// A group, so each button is still announced by its own words.
+				{ ...tied, className: 'mhba-auction-catalogue__photo', role: 'group', 'aria-labelledby': tied.id + '-label' },
 				photo.url && el( 'img', { src: photo.url, alt: __( "The Item's photo", 'mhba-auction-tracker' ) } ),
 				el(
 					'div',
 					{ className: 'mhba-auction-catalogue__photo-buttons' },
-					el(
-						'button',
-						{ ...tied, type: 'button', disabled: busy || readingPhoto, onClick: () => photoInput.current.click() },
-						readingPhoto ? __( 'Opening the photo…', 'mhba-auction-tracker' ) : idle
+					ways.map( ( [ input, label ], i ) =>
+						el(
+							'button',
+							{ key: label, type: 'button', disabled: busy || readingPhoto, onClick: () => input.current.click() },
+							readingPhoto && i === 0 ? __( 'Opening the photo…', 'mhba-auction-tracker' ) : label
+						)
 					),
 					photo.url &&
 						el(
@@ -668,7 +684,8 @@
 							__( 'Remove photo', 'mhba-auction-tracker' )
 						)
 				),
-				el( 'input', { ref: photoInput, type: 'file', accept: 'image/*', hidden: true, onChange: pickPhoto } )
+				el( 'input', { ref: photoInput, ...picker } ),
+				el( 'input', { ref: cameraInput, ...picker, capture: 'environment' } )
 			);
 		}
 
