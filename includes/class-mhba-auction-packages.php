@@ -23,9 +23,6 @@ class MHBA_Auction_Packages {
 	/** Event term meta: the last Package number handed out in that Event. */
 	const LAST_NUMBER = 'mhba_auction_last_package_number';
 
-	/** The statuses of Packages an Item can move into (not the Trash, not auto-drafts). */
-	const OPEN_STATUSES = array( 'publish', 'draft', 'pending', 'private' );
-
 	/**
 	 * Packages of Items being deleted, by Item ID: the Item's meta is gone
 	 * by the time it's deleted, so its Package is noted just before.
@@ -42,11 +39,20 @@ class MHBA_Auction_Packages {
 	 */
 	private static array $leaving = array();
 
+	/** Query var marking a Packages query whose Items are loaded with it. */
+	const WITH_ITEMS = 'mhba_auction_with_items';
+
+	/** @var array<int, int[]> The Items of each Package in the REST list being prepared, until contents() uses them. */
+	private static array $listed_items = array();
+
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( __CLASS__, 'start_numbering' ) );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_title_as_plain_text' ), 10, 3 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
+		add_action( 'rest_api_init', array( __CLASS__, 'register_contents_field' ) );
+		add_filter( 'rest_' . self::POST_TYPE . '_query', array( __CLASS__, 'load_items_with_rest_lists' ) );
+		add_filter( 'the_posts', array( __CLASS__, 'load_items' ), 10, 2 );
 		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 2 );
 		add_action( 'trashed_post', array( __CLASS__, 'trash_with_item' ) );
 		add_filter( 'wp_untrash_post_status', array( __CLASS__, 'restore_previous_status' ), 10, 3 );
@@ -229,10 +235,16 @@ class MHBA_Auction_Packages {
 	 * @param int $package_id The Package.
 	 */
 	public static function total_estimated_value( int $package_id ): float {
-		$items = self::items( $package_id );
-		update_meta_cache( 'post', $items );
+		return self::total_of( self::items( $package_id ) );
+	}
+
+	/**
+	 * @param int[] $item_ids A Package's Items.
+	 */
+	private static function total_of( array $item_ids ): float {
+		update_meta_cache( 'post', $item_ids );
 		$total = 0.0;
-		foreach ( $items as $item_id ) {
+		foreach ( $item_ids as $item_id ) {
 			$total += (float) get_post_meta( $item_id, MHBA_Auction_Items::ESTIMATED_VALUE, true );
 		}
 		return round( $total, 2 );
@@ -245,8 +257,130 @@ class MHBA_Auction_Packages {
 	 * @param int $package_id The Package.
 	 */
 	public static function sells_in_parts( int $package_id ): bool {
-		$items = self::items( $package_id );
-		return 1 === count( $items ) && (int) get_post_meta( $items[0], MHBA_Auction_Items::QUANTITY, true ) > 1;
+		return self::items_sell_in_parts( self::items( $package_id ) );
+	}
+
+	/**
+	 * @param int[] $item_ids A Package's Items.
+	 */
+	private static function items_sell_in_parts( array $item_ids ): bool {
+		return 1 === count( $item_ids ) && (int) get_post_meta( $item_ids[0], MHBA_Auction_Items::QUANTITY, true ) > 1;
+	}
+
+	/**
+	 * A read-only REST field with what a Package holds, so the Packages view
+	 * needs no request per Package.
+	 */
+	public static function register_contents_field(): void {
+		register_rest_field(
+			self::POST_TYPE,
+			'mhba_auction_contents',
+			array(
+				'get_callback' => array( __CLASS__, 'contents' ),
+				'schema'       => array(
+					'description' => __( "The Package's number as shown (P1), its Items, their total estimated value and whether it can be sold in parts.", 'mhba-auction-tracker' ),
+					'type'        => 'object',
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+					'properties'  => array(
+						'label'                 => array( 'type' => 'string' ),
+						'items'                 => array(
+							'type'  => 'array',
+							'items' => array(
+								'type'       => 'object',
+								'properties' => array(
+									'id'     => array( 'type' => 'integer' ),
+									'number' => array( 'type' => 'integer' ),
+									'title'  => array( 'type' => 'string' ),
+									'value'  => array( 'type' => 'number' ),
+								),
+							),
+						),
+						'total_estimated_value' => array( 'type' => 'number' ),
+						'sells_in_parts'        => array( 'type' => 'boolean' ),
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Marks REST lists of Packages, so load_items() loads their Items in one go.
+	 *
+	 * @param array<string, mixed> $args WP_Query arguments for the list.
+	 * @return array<string, mixed>
+	 */
+	public static function load_items_with_rest_lists( $args ): array {
+		$args[ self::WITH_ITEMS ] = true;
+		return $args;
+	}
+
+	/**
+	 * Loads the Items of every listed Package, with their meta, in two
+	 * queries, so a list doesn't cost queries per Package (1 GB host).
+	 *
+	 * @param WP_Post[] $posts The Packages found.
+	 * @param WP_Query  $query The query that found them.
+	 * @return WP_Post[]
+	 */
+	public static function load_items( $posts, $query ) {
+		if ( ! $query->get( self::WITH_ITEMS ) ) {
+			return $posts;
+		}
+		$package_ids        = wp_list_pluck( $posts, 'ID' );
+		self::$listed_items = array_fill_keys( $package_ids, array() );
+		if ( ! $posts ) {
+			return $posts;
+		}
+		$items = get_posts(
+			array(
+				'post_type'              => MHBA_Auction_Items::POST_TYPE,
+				'post_status'            => 'any',
+				'meta_query'             => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- one page of Packages, by an indexed meta_key.
+					array(
+						'key'     => MHBA_Auction_Items::PACKAGE,
+						'value'   => $package_ids,
+						'compare' => 'IN',
+					),
+				),
+				'posts_per_page'         => -1,
+				'orderby'                => 'ID',
+				'order'                  => 'ASC',
+				'no_found_rows'          => true,
+				'update_post_term_cache' => false,
+			)
+		);
+		foreach ( $items as $item ) {
+			self::$listed_items[ (int) get_post_meta( $item->ID, MHBA_Auction_Items::PACKAGE, true ) ][] = $item->ID;
+		}
+		return $posts;
+	}
+
+	/**
+	 * What the Package holds, for the REST field.
+	 *
+	 * @param array<string, mixed> $package The Package as REST prepares it.
+	 * @return array{label: string, items: array<int, array<string, mixed>>, total_estimated_value: float, sells_in_parts: bool}
+	 */
+	public static function contents( array $package ): array {
+		$item_ids = self::$listed_items[ $package['id'] ] ?? self::items( $package['id'] );
+		unset( self::$listed_items[ $package['id'] ] ); // Only for the list it was loaded for.
+
+		$total = self::total_of( $item_ids ); // Loads the Items' meta for the rest.
+		return array(
+			'label'                 => self::label( $package['id'] ),
+			'items'                 => array_map(
+				static fn( int $item_id ): array => array(
+					'id'     => $item_id,
+					'number' => (int) get_post_meta( $item_id, MHBA_Auction_Items::NUMBER, true ),
+					'title'  => get_post_field( 'post_title', $item_id, 'raw' ),
+					'value'  => (float) get_post_meta( $item_id, MHBA_Auction_Items::ESTIMATED_VALUE, true ),
+				),
+				$item_ids
+			),
+			'total_estimated_value' => $total,
+			'sells_in_parts'        => self::items_sell_in_parts( $item_ids ),
+		);
 	}
 
 	/**
@@ -281,7 +415,8 @@ class MHBA_Auction_Packages {
 	/**
 	 * Refuse a REST request that sets what only the system sets, before
 	 * anything is saved (core saves the post before its meta): the Package
-	 * number, and the Event, which follows the Package's Items.
+	 * number, and the Event, which follows the Package's Items. A blank title
+	 * is refused too.
 	 *
 	 * @param stdClass|WP_Error $prepared_post The post about to be saved.
 	 * @param WP_REST_Request   $request       The request.
@@ -295,7 +430,23 @@ class MHBA_Auction_Packages {
 		if ( null !== $request[ MHBA_Auction_Events::TAXONOMY ] ) {
 			return new WP_Error( 'rest_invalid_param', __( "A Package is in its Items' Event; move the Item to change it.", 'mhba-auction-tracker' ), array( 'status' => 400 ) );
 		}
+		$title   = $request['title'];
+		$title   = is_array( $title ) ? ( $title['raw'] ?? null ) : $title; // Core takes text or { raw: text }.
+		$problem = null === $title ? null : self::invalid_title( $title );
+		if ( null !== $problem ) {
+			return new WP_Error( 'rest_invalid_param', $problem, array( 'status' => 400 ) );
+		}
 		return $prepared_post;
+	}
+
+	/**
+	 * Why a Package can't have a title, or null if it can. The one rule for
+	 * every way to rename a Package.
+	 *
+	 * @param mixed $title The title as typed (unslashed).
+	 */
+	public static function invalid_title( $title ): ?string {
+		return is_string( $title ) && MHBA_Auction_Item_Intake::has_words( $title ) ? null : __( 'Please give the Package a title.', 'mhba-auction-tracker' );
 	}
 
 	/**
@@ -313,7 +464,7 @@ class MHBA_Auction_Packages {
 			return null;
 		}
 		$package = $package_id > 0 ? get_post( $package_id ) : null;
-		if ( ! $package || self::POST_TYPE !== $package->post_type || ! in_array( $package->post_status, self::OPEN_STATUSES, true ) ) {
+		if ( ! $package || self::POST_TYPE !== $package->post_type || ! in_array( $package->post_status, MHBA_Auction_Items::OUTSIDE_TRASH, true ) ) {
 			return __( 'Please choose one of the Packages.', 'mhba-auction-tracker' );
 		}
 		if ( MHBA_Auction_Items::event_id( $package_id ) !== $event_id ) {

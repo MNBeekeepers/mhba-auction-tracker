@@ -18,6 +18,7 @@ class Test_MHBA_Auction_Items_REST extends WP_Test_REST_TestCase {
 		// The test library unregisters every meta key after each test.
 		MHBA_Auction_Donors::register();
 		MHBA_Auction_Items::register();
+		MHBA_Auction_Packages::register();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => MHBA_Auction_Roles::MANAGER ) ) );
 		$this->donor_id = self::factory()->post->create(
 			array(
@@ -298,6 +299,128 @@ class Test_MHBA_Auction_Items_REST extends WP_Test_REST_TestCase {
 		$this->assertErrorResponse( 'rest_invalid_param', $response, 400 );
 		$this->assertSame( 'Quantity must be a whole number, 1 or more.', $response->get_data()['message'] );
 		$this->assertSame( array( MHBA_Auction_Items::QUANTITY, MHBA_Auction_Items::STATUS ), array_keys( $response->get_data()['data']['params'] ) );
+	}
+
+	public function test_an_item_created_without_a_description_is_refused() {
+		$response = $this->dispatch( 'POST', self::ROUTE, array( 'status' => 'publish' ) );
+
+		$this->assertErrorResponse( 'rest_invalid_param', $response, 400 );
+		$this->assertSame( array( MHBA_Auction_Items::DESCRIPTION => 'Please describe the Item.' ), $response->get_data()['data']['params'] );
+	}
+
+	/**
+	 * REST takes a title as text or as { raw: text }.
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public function blank_titles(): array {
+		return array(
+			'text' => array( ' ' ),
+			'raw'  => array( array( 'raw' => '' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider blank_titles
+	 * @param mixed $title
+	 */
+	public function test_a_refused_edit_lists_every_problem_and_changes_nothing( $title ) {
+		$id     = $this->create_item( 'Jar of honey', array( MHBA_Auction_Items::LOCATION => 'Shed' ) )->get_data()['id'];
+		$before = $this->read_item( $id );
+
+		$response = $this->dispatch(
+			'POST',
+			self::ROUTE . '/' . $id,
+			array(
+				'title' => $title,
+				'meta'  => array(
+					MHBA_Auction_Items::DONOR           => -1,
+					MHBA_Auction_Items::QUANTITY        => '',
+					MHBA_Auction_Items::ESTIMATED_VALUE => 'lots',
+					MHBA_Auction_Items::STATUS          => 'received',
+					MHBA_Auction_Items::LOCATION        => 'Garage',
+				),
+			)
+		);
+
+		$this->assertErrorResponse( 'rest_invalid_param', $response, 400 );
+		$this->assertSame(
+			array(
+				MHBA_Auction_Items::DESCRIPTION     => 'Please describe the Item.',
+				MHBA_Auction_Items::DONOR           => 'Please choose one of the Donors.',
+				MHBA_Auction_Items::QUANTITY        => 'Quantity must be a whole number, 1 or more.',
+				MHBA_Auction_Items::ESTIMATED_VALUE => 'Estimated value must be an amount of 0 or more.',
+			),
+			$response->get_data()['data']['params']
+		);
+		$this->assertSame( $before, $this->read_item( $id ) );
+	}
+
+	public function test_a_successful_edits_response_carries_what_the_list_shows() {
+		$this->create_event( '2027 Banquet' ); // The first Event is the Current Event.
+		$id        = $this->create_item( 'Jar of honey' )->get_data()['id'];
+		$new_donor = self::factory()->post->create(
+			array(
+				'post_type'   => MHBA_Auction_Donors::POST_TYPE,
+				'post_title'  => 'Café Zoë',
+				'post_status' => 'publish',
+			)
+		);
+
+		// Numbers as text, as a form's boxes hold them.
+		$response = $this->dispatch(
+			'POST',
+			self::ROUTE . '/' . $id,
+			array(
+				'context' => 'edit',
+				'title'   => 'Two jars of honey',
+				'meta'    => array(
+					MHBA_Auction_Items::DONOR           => $new_donor,
+					MHBA_Auction_Items::QUANTITY        => '2',
+					MHBA_Auction_Items::ESTIMATED_VALUE => '24.50',
+					MHBA_Auction_Items::STATUS          => 'received',
+					MHBA_Auction_Items::LOCATION        => 'Shed',
+				),
+			)
+		);
+
+		$this->assertSame( 200, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertSame( 'Two jars of honey', $data['title']['raw'] );
+		$this->assertSame( 'Café Zoë', $data['mhba_auction_donor_name'] );
+		$this->assertSame( 'P1', $data['mhba_auction_package_label'] );
+		$this->assertSame( $new_donor, $data['meta'][ MHBA_Auction_Items::DONOR ] );
+		$this->assertSame( 1, $data['meta'][ MHBA_Auction_Items::NUMBER ] );
+		$this->assertSame( 2, $data['meta'][ MHBA_Auction_Items::QUANTITY ] );
+		$this->assertSame( 24.5, $data['meta'][ MHBA_Auction_Items::ESTIMATED_VALUE ] );
+		$this->assertSame( 'received', $data['meta'][ MHBA_Auction_Items::STATUS ] );
+		$this->assertSame( 'Shed', $data['meta'][ MHBA_Auction_Items::LOCATION ] );
+	}
+
+	public function test_an_edit_that_empties_the_donor_answers_with_the_anonymous_donor() {
+		$id = $this->create_item( 'Jar of honey' )->get_data()['id'];
+
+		$response = $this->dispatch( 'POST', self::ROUTE . '/' . $id, array( 'meta' => array( MHBA_Auction_Items::DONOR => 0 ) ) );
+
+		$this->assertSame( 'Anonymous', $response->get_data()['mhba_auction_donor_name'] );
+		$this->assertSame( MHBA_Auction_Donors::anonymous()->ID, $response->get_data()['meta'][ MHBA_Auction_Items::DONOR ] );
+	}
+
+	public function test_non_ascii_text_and_ampersands_survive_an_edit_and_reload() {
+		$id = $this->create_item( 'Jar of honey' )->get_data()['id'];
+
+		$this->dispatch(
+			'POST',
+			self::ROUTE . '/' . $id,
+			array(
+				'title' => 'Brød & Honning — 2 krukker',
+				'meta'  => array( MHBA_Auction_Items::LOCATION => 'Hos Åse & Bjørn' ),
+			)
+		);
+
+		$data = $this->read_item( $id );
+		$this->assertSame( 'Brød & Honning — 2 krukker', $data['title']['raw'] );
+		$this->assertSame( 'Hos Åse & Bjørn', $data['meta'][ MHBA_Auction_Items::LOCATION ] );
 	}
 
 	public function test_zero_estimated_value_is_allowed() {

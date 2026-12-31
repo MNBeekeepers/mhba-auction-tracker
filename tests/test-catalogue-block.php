@@ -150,4 +150,37 @@ class Test_MHBA_Auction_Catalogue_Block extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-event-id="0"', $html );
 		$this->assertTrue( wp_script_is( MHBA_Auction_Catalogue_Block::SCRIPT, 'enqueued' ) );
 	}
+
+	public function test_managers_get_the_import_with_every_column_it_reads() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$block = new WP_HTML_Tag_Processor( $this->render_on_page() );
+
+		$this->assertContains( MHBA_Auction_Catalogue_Block::IMPORT_SCRIPT, wp_scripts()->registered[ MHBA_Auction_Catalogue_Block::SCRIPT ]->deps );
+		$block->next_tag( 'div' );
+		$columns = json_decode( $block->get_attribute( 'data-import' ), true )['columns'];
+		$this->assertSame(
+			array( 'Donor', 'Description', 'Quantity', 'Estimated value', 'Pledged or Received', 'Location' ),
+			array_map( static fn( $column ) => $column['headings'][0], $columns )
+		);
+	}
+
+	public function test_managers_get_the_rule_for_likely_duplicates_in_plain_words() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$block = new WP_HTML_Tag_Processor( $this->render_on_page() );
+		$block->next_tag( 'div' );
+		$rule = json_decode( $block->get_attribute( 'data-import' ), true )['duplicates'];
+
+		$this->assertStringContainsString( 'same Donor', $rule );
+		$this->assertStringContainsString( 'at least 80% the same', $rule );
+	}
+
+	public function test_managers_get_the_packages_view_with_the_screens_script() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+		$this->render_on_page();
+
+		$this->assertContains( MHBA_Auction_Catalogue_Block::PACKAGES_SCRIPT, wp_scripts()->registered[ MHBA_Auction_Catalogue_Block::SCRIPT ]->deps );
+		$this->assertTrue( wp_script_is( MHBA_Auction_Catalogue_Block::PACKAGES_SCRIPT, 'registered' ) );
+	}
 }

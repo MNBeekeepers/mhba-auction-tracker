@@ -1,0 +1,10 @@
+Donor,Description,Quantity,Estimated value,Pledged or Received,Location,Notes
+Example Apiary,"Beeswax candles, hand poured",6,45,Pledged,,Like a seeded Item: words moved
+café zoë,Mead making clas,1,150,Pledged,,Like a seeded Item: a typing mistake
+Demo Duplicate Farm,Blåbærhonning gift box,1,35,Received,Example shed,New
+Demo Duplicate Farm,"Gift box: BLÅBÆRHONNING",1,35,Received,Example shed,Like the row above
+Example Woodworks,Mead-making class,1,150,Pledged,,Another Donor so not a duplicate
+,Carved demo dipper,1,12,Pledged,,No Donor
+Anonymous,carved demo dipper!,1,12,Pledged,,Like the row above
+Demo Duplicate Farm,Demo frame of comb,half,25,Pledged,,Bad quantity
+Demo Duplicate Farm,Demo frame of comb,1,25,Pledged,,Added: the row above has a problem

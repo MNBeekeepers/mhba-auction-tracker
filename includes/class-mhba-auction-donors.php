@@ -35,9 +35,9 @@ class MHBA_Auction_Donors {
 
 	/**
 	 * The Anonymous Donor, which an Item saved with no Donor gets. It's an
-	 * ordinary Donor named "Anonymous", remembered by ID; it's made the first
-	 * time it's needed, and made afresh if it was deleted or trashed. Null
-	 * only if it couldn't be made.
+	 * ordinary Donor named "Anonymous", remembered by ID. If none is
+	 * remembered (or it was deleted or trashed), a Donor someone already gave
+	 * that name is used, else one is made. Null only if it couldn't be made.
 	 */
 	public static function anonymous(): ?WP_Post {
 		$id    = (int) get_option( self::ANONYMOUS_OPTION, 0 );
@@ -45,18 +45,96 @@ class MHBA_Auction_Donors {
 		if ( $donor && self::POST_TYPE === $donor->post_type && 'trash' !== $donor->post_status ) {
 			return $donor;
 		}
-		$id = wp_insert_post(
-			array(
-				'post_type'   => self::POST_TYPE,
-				'post_title'  => __( 'Anonymous', 'mhba-auction-tracker' ),
-				'post_status' => 'publish',
-			)
-		);
+		$name = __( 'Anonymous', 'mhba-auction-tracker' );
+		$id   = self::find_by_name( $name ) ?? self::create_named( $name );
 		if ( ! $id ) {
 			return null;
 		}
 		update_option( self::ANONYMOUS_OPTION, $id );
 		return get_post( $id );
+	}
+
+	/**
+	 * A typed Donor name as it's stored and compared: plain text, one line,
+	 * spaces trimmed and runs of them made one.
+	 */
+	public static function clean_name( string $name ): string {
+		return trim( (string) preg_replace( '/\s+/u', ' ', sanitize_text_field( $name ) ) );
+	}
+
+	/**
+	 * Whether a typed Donor name means the Anonymous Donor: "Anonymous",
+	 * ignoring case and stray spaces.
+	 *
+	 * @param string $name The name as typed.
+	 */
+	public static function means_anonymous( string $name ): bool {
+		return mb_strtolower( self::clean_name( $name ) ) === mb_strtolower( __( 'Anonymous', 'mhba-auction-tracker' ) );
+	}
+
+	/**
+	 * The ID of the Donor with this name, ignoring case and stray spaces, or
+	 * null. Donors in the Trash don't count; if several share the name, the
+	 * oldest is found. One query, so many names are cheap to look up.
+	 *
+	 * @param string $name The name as typed.
+	 */
+	public static function find_by_name( string $name ): ?int {
+		$name = self::clean_name( $name );
+		if ( '' === $name ) {
+			return null;
+		}
+		global $wpdb;
+		// The database collation decides how loose the match is; the check below makes it exact except for case.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, post_title FROM {$wpdb->posts} WHERE post_type = %s AND post_status <> 'trash' AND post_title = %s ORDER BY ID ASC",
+				self::POST_TYPE,
+				$name
+			)
+		);
+		foreach ( (array) $rows as $row ) {
+			if ( mb_strtolower( self::clean_name( $row->post_title ) ) === mb_strtolower( $name ) ) {
+				return (int) $row->ID;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Makes a Donor with this name and nothing else. Does not look for an
+	 * existing one (see find_or_create_by_name) and does not check who's
+	 * asking: the caller does. Null if the name is blank or it couldn't be made.
+	 *
+	 * @param string $name The name as typed.
+	 */
+	public static function create_named( string $name ): ?int {
+		$name = self::clean_name( $name );
+		if ( '' === $name ) {
+			return null;
+		}
+		$id = wp_insert_post(
+			array(
+				'post_type'   => self::POST_TYPE,
+				'post_title'  => wp_slash( $name ),
+				'post_status' => 'publish',
+			)
+		);
+		return $id && ! is_wp_error( $id ) ? (int) $id : null;
+	}
+
+	/**
+	 * The Donor with this name (see find_by_name), made if there isn't one.
+	 * "Anonymous" is the Anonymous Donor, even if another Donor has that name.
+	 * Null if the name is blank or the Donor couldn't be made.
+	 *
+	 * @param string $name The name as typed.
+	 */
+	public static function find_or_create_by_name( string $name ): ?int {
+		if ( self::means_anonymous( $name ) ) {
+			return self::anonymous()?->ID;
+		}
+		return self::find_by_name( $name ) ?? self::create_named( $name );
 	}
 
 	public static function init(): void {

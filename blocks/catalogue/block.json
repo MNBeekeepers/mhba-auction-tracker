@@ -15,5 +15,5 @@
 		"reusable": false
 	},
 	"editorScript": "file:./editor.js",
-	"style": "file:./style.css"
+	"style": [ "file:./style.css", "file:./import.css", "file:./packages.css" ]
 }

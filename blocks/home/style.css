@@ -1,0 +1,88 @@
+/*
+ * Auction home block. Phone-first: one tappable card per area; from 800 px
+ * the cards sit side by side. Colours are tokens on the block, so a theme can
+ * override them.
+ */
+.wp-block-mhba-auction-tracker-home {
+	--mhba-auction-surface: #fff;
+	--mhba-auction-ink: #1f2723;
+	--mhba-auction-muted: #5d6862;
+	--mhba-auction-line: #dfe3dd;
+	--mhba-auction-accent: #b86e00;
+	--mhba-auction-radius: 10px;
+
+	box-sizing: border-box;
+	max-width: 100%;
+}
+
+.wp-block-mhba-auction-tracker-home *,
+.wp-block-mhba-auction-tracker-home *::before,
+.wp-block-mhba-auction-tracker-home *::after {
+	box-sizing: border-box;
+}
+
+.mhba-auction-home__message {
+	margin: 0;
+	padding: 14px 0;
+}
+
+.mhba-auction-home__areas {
+	display: grid;
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mhba-auction-home__area {
+	position: relative;
+	margin: 0;
+	padding: 16px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: var(--mhba-auction-radius);
+	background: var(--mhba-auction-surface);
+	color: var(--mhba-auction-ink);
+}
+
+.mhba-auction-home__area:hover {
+	border-color: var(--mhba-auction-accent);
+}
+
+.mhba-auction-home__link {
+	color: inherit;
+	font-size: 1.2em;
+	font-weight: 600;
+}
+
+/* The whole card is the tap target, while the link's text stays just its name. */
+.mhba-auction-home__link::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: var(--mhba-auction-radius);
+}
+
+.mhba-auction-home__link:focus-visible {
+	outline: none;
+}
+
+.mhba-auction-home__link:focus-visible::after {
+	outline: 3px solid var(--mhba-auction-accent);
+	outline-offset: 2px;
+}
+
+.mhba-auction-home__about {
+	margin: 4px 0 0;
+	color: var(--mhba-auction-muted);
+}
+
+@media (min-width: 800px) {
+	.mhba-auction-home__areas {
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	}
+}
+
+.mhba-auction-home__placeholder {
+	padding: 16px;
+	border: 1px dashed var(--mhba-auction-line);
+}

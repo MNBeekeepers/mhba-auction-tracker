@@ -40,6 +40,17 @@ class Test_MHBA_Auction_Item_Intake extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Problems with a new Item that has a description, so only the other
+	 * details under test can have any.
+	 *
+	 * @param array<string, mixed> $details
+	 * @return array<string, string>
+	 */
+	private function new_item_problems( array $details ): array {
+		return MHBA_Auction_Item_Intake::problems( array( MHBA_Auction_Items::DESCRIPTION => 'Jar of honey' ) + $details );
+	}
+
+	/**
 	 * @return array<string, array{0: string, 1: mixed}>
 	 */
 	public function invalid_details(): array {
@@ -53,6 +64,8 @@ class Test_MHBA_Auction_Item_Intake extends WP_UnitTestCase {
 			'status not pledged/received' => array( MHBA_Auction_Items::STATUS, 'sold' ),
 			'no such donor'               => array( MHBA_Auction_Items::DONOR, 999999 ),
 			'donor not a number'          => array( MHBA_Auction_Items::DONOR, 'Example Apiary' ),
+			'no such photo'               => array( MHBA_Auction_Items::PHOTO, 999999 ),
+			'photo not a number'          => array( MHBA_Auction_Items::PHOTO, 'photo.jpg' ),
 		);
 	}
 
@@ -61,13 +74,13 @@ class Test_MHBA_Auction_Item_Intake extends WP_UnitTestCase {
 	 * @param mixed $value
 	 */
 	public function test_an_invalid_detail_is_a_problem_with_that_detail( string $key, $value ) {
-		$problems = MHBA_Auction_Item_Intake::problems( array( $key => $value ) );
+		$problems = $this->new_item_problems( array( $key => $value ) );
 
 		$this->assertSame( array( $key ), array_keys( $problems ) );
 	}
 
 	public function test_valid_details_have_no_problems() {
-		$problems = MHBA_Auction_Item_Intake::problems(
+		$problems = $this->new_item_problems(
 			array(
 				MHBA_Auction_Items::DONOR           => $this->donor_id,
 				MHBA_Auction_Items::QUANTITY        => '6',
@@ -99,17 +112,17 @@ class Test_MHBA_Auction_Item_Intake extends WP_UnitTestCase {
 	 * @param mixed $donor
 	 */
 	public function test_no_donor_is_not_a_problem( $donor ) {
-		$this->assertSame( array(), MHBA_Auction_Item_Intake::problems( array( MHBA_Auction_Items::DONOR => $donor ) ) );
+		$this->assertSame( array(), $this->new_item_problems( array( MHBA_Auction_Items::DONOR => $donor ) ) );
 	}
 
 	public function test_a_trashed_donor_is_a_problem() {
 		wp_trash_post( $this->donor_id );
 
-		$this->assertSame( array( MHBA_Auction_Items::DONOR ), array_keys( MHBA_Auction_Item_Intake::problems( array( MHBA_Auction_Items::DONOR => $this->donor_id ) ) ) );
+		$this->assertSame( array( MHBA_Auction_Items::DONOR ), array_keys( $this->new_item_problems( array( MHBA_Auction_Items::DONOR => $this->donor_id ) ) ) );
 	}
 
 	public function test_every_problem_is_returned_at_once() {
-		$problems = MHBA_Auction_Item_Intake::problems(
+		$problems = $this->new_item_problems(
 			array(
 				MHBA_Auction_Items::QUANTITY        => 0,
 				MHBA_Auction_Items::ESTIMATED_VALUE => -5,
@@ -127,19 +140,19 @@ class Test_MHBA_Auction_Item_Intake extends WP_UnitTestCase {
 	}
 
 	public function test_an_item_number_is_never_accepted() {
-		$problems = MHBA_Auction_Item_Intake::problems( array( MHBA_Auction_Items::NUMBER => 42 ) );
+		$problems = $this->new_item_problems( array( MHBA_Auction_Items::NUMBER => 42 ) );
 
 		$this->assertSame( array( MHBA_Auction_Items::NUMBER ), array_keys( $problems ) );
 	}
 
 	public function test_an_item_is_in_one_event() {
-		$problems = MHBA_Auction_Item_Intake::problems( array( self::EVENT => array( $this->create_event( '2027 Banquet' ), $this->create_event( '2028 Banquet' ) ) ) );
+		$problems = $this->new_item_problems( array( self::EVENT => array( $this->create_event( '2027 Banquet' ), $this->create_event( '2028 Banquet' ) ) ) );
 
 		$this->assertSame( array( self::EVENT => 'An Item belongs to one Event.' ), $problems );
 	}
 
 	public function test_an_event_that_does_not_exist_is_a_problem() {
-		$problems = MHBA_Auction_Item_Intake::problems( array( self::EVENT => array( 999999 ) ) );
+		$problems = $this->new_item_problems( array( self::EVENT => array( 999999 ) ) );
 
 		$this->assertSame( array( self::EVENT ), array_keys( $problems ) );
 	}
@@ -167,7 +180,7 @@ class Test_MHBA_Auction_Item_Intake extends WP_UnitTestCase {
 			$event = array( $this->create_event( '2027 Banquet' ) );
 		}
 
-		$this->assertSame( array(), MHBA_Auction_Item_Intake::problems( array( self::EVENT => $event ) ) );
+		$this->assertSame( array(), $this->new_item_problems( array( self::EVENT => $event ) ) );
 	}
 
 	/**
@@ -190,13 +203,13 @@ class Test_MHBA_Auction_Item_Intake extends WP_UnitTestCase {
 		$next_year = $this->create_event( '2028 Banquet' );
 		$basket    = MHBA_Auction_Packages::package_id( $this->item_in( $next_year ) );
 
-		$into_this_year = MHBA_Auction_Item_Intake::problems(
+		$into_this_year = $this->new_item_problems(
 			array(
 				self::EVENT                 => array( $this_year ),
 				MHBA_Auction_Items::PACKAGE => $basket,
 			)
 		);
-		$into_next_year = MHBA_Auction_Item_Intake::problems(
+		$into_next_year = $this->new_item_problems(
 			array(
 				self::EVENT                 => array( $next_year ),
 				MHBA_Auction_Items::PACKAGE => $basket,
@@ -213,11 +226,43 @@ class Test_MHBA_Auction_Item_Intake extends WP_UnitTestCase {
 		$basket    = MHBA_Auction_Packages::package_id( $this->item_in( $next_year ) );
 		$existing  = $this->item_in( $next_year );
 
-		$new_item      = MHBA_Auction_Item_Intake::problems( array( MHBA_Auction_Items::PACKAGE => $basket ) );
+		$new_item      = $this->new_item_problems( array( MHBA_Auction_Items::PACKAGE => $basket ) );
 		$existing_item = MHBA_Auction_Item_Intake::problems( array( MHBA_Auction_Items::PACKAGE => $basket ), $existing );
 
 		$this->assertSame( array( MHBA_Auction_Items::PACKAGE ), array_keys( $new_item ) );
 		$this->assertSame( array(), $existing_item );
+	}
+
+	/**
+	 * @return array<string, array{0: mixed}>
+	 */
+	public function blank_descriptions(): array {
+		return array(
+			'empty'               => array( '' ),
+			'only spaces'         => array( "  \t " ),
+			'only a no-break one' => array( "\u{00A0}" ),
+			'only markup'         => array( '<b> </b>' ),
+			'nothing'             => array( null ),
+			'not text'            => array( array( 'Jar of honey' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider blank_descriptions
+	 * @param mixed $description
+	 */
+	public function test_a_blank_description_is_a_problem( $description ) {
+		$details  = array( MHBA_Auction_Items::DESCRIPTION => $description );
+		$expected = array( MHBA_Auction_Items::DESCRIPTION => 'Please describe the Item.' );
+
+		$this->assertSame( $expected, MHBA_Auction_Item_Intake::problems( $details ) );
+		$this->assertSame( $expected, MHBA_Auction_Item_Intake::problems( $details, $this->item_in( $this->create_event( '2027 Banquet' ) ) ) );
+	}
+
+	public function test_a_new_item_sent_with_no_description_is_a_problem() {
+		$problems = MHBA_Auction_Item_Intake::problems( array( MHBA_Auction_Items::QUANTITY => 2 ) );
+
+		$this->assertSame( array( MHBA_Auction_Items::DESCRIPTION => 'Please describe the Item.' ), $problems );
 	}
 
 	public function test_an_existing_item_is_checked_only_on_the_details_sent() {

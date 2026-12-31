@@ -1,0 +1,248 @@
+/*
+ * The import section of the catalogue page (import.js). Uses the colour
+ * tokens style.css sets on the block. One column on a phone; from 800 px the
+ * form's fields sit side by side.
+ */
+.mhba-auction-catalogue__import {
+	display: grid;
+	gap: 10px;
+	justify-items: start;
+	min-width: 0;
+}
+
+.mhba-auction-catalogue__import button {
+	min-height: 44px;
+	padding: 6px 14px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+	background: var(--mhba-auction-surface);
+	color: inherit;
+	font: inherit;
+	font-size: 0.875rem;
+	cursor: pointer;
+}
+
+.mhba-auction-catalogue__import button:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+
+.mhba-auction-catalogue__import-panel {
+	display: grid;
+	gap: 14px;
+	width: 100%;
+	min-width: 0;
+	padding: 14px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: var(--mhba-auction-radius);
+	background: var(--mhba-auction-surface);
+}
+
+.mhba-auction-catalogue__import-panel p,
+.mhba-auction-catalogue__import-panel h3 {
+	margin: 0;
+}
+
+.mhba-auction-catalogue__import-panel h3 {
+	font-size: 1rem;
+}
+
+.mhba-auction-catalogue__import-layout summary {
+	min-height: 44px;
+	padding: 10px 0;
+	cursor: pointer;
+}
+
+.mhba-auction-catalogue__import-layout dl {
+	display: grid;
+	gap: 2px 14px;
+	margin: 10px 0 0;
+}
+
+.mhba-auction-catalogue__import-layout dt {
+	font-weight: 600;
+}
+
+.mhba-auction-catalogue__import-layout dd {
+	margin: 0 0 8px;
+	color: var(--mhba-auction-muted);
+}
+
+.mhba-auction-catalogue__import-form {
+	display: grid;
+	gap: 12px;
+}
+
+.mhba-auction-catalogue__import-form label {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+	font-weight: 600;
+}
+
+.mhba-auction-catalogue__import-form input,
+.mhba-auction-catalogue__import-form select {
+	width: 100%;
+	min-width: 0;
+	min-height: 44px;
+	padding: 8px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+	background: var(--mhba-auction-surface);
+	color: inherit;
+	font: inherit;
+	font-size: 1rem;
+	font-weight: 400;
+}
+
+.mhba-auction-catalogue__import-preview,
+.mhba-auction-catalogue__import-result,
+.mhba-auction-catalogue__import-list {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+}
+
+.mhba-auction-catalogue__import-preview:focus,
+.mhba-auction-catalogue__import-panel > [tabindex="-1"]:focus {
+	outline: none;
+}
+
+.mhba-auction-catalogue__import-count {
+	font-weight: 600;
+}
+
+.mhba-auction-catalogue__import-rows,
+.mhba-auction-catalogue__import-problems {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A long file scrolls inside its list, so the buttons below stay within reach. */
+.mhba-auction-catalogue__import-rows {
+	max-height: 60vh;
+	overflow-y: auto;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+}
+
+.mhba-auction-catalogue__import-row {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 2px 12px;
+	padding: 10px 12px;
+}
+
+.mhba-auction-catalogue__import-row + .mhba-auction-catalogue__import-row {
+	border-top: 1px solid var(--mhba-auction-line);
+}
+
+.mhba-auction-catalogue__import-number,
+.mhba-auction-catalogue__import-facts,
+.mhba-auction-catalogue__import-problems,
+.mhba-auction-catalogue__import-match,
+.mhba-auction-catalogue__import-anyway {
+	grid-column: 1 / -1;
+	font-size: 0.875rem;
+}
+
+.mhba-auction-catalogue__import-number,
+.mhba-auction-catalogue__import-facts {
+	color: var(--mhba-auction-muted);
+}
+
+.mhba-auction-catalogue__import-title {
+	min-width: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.mhba-auction-catalogue__import-value {
+	max-width: 40vw;
+	overflow-wrap: anywhere;
+}
+
+.mhba-auction-catalogue__import-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 12px;
+	overflow-wrap: anywhere;
+}
+
+.mhba-auction-catalogue__import-new {
+	padding: 0 8px;
+	border-radius: 99px;
+	background: var(--mhba-auction-accent-soft);
+	color: var(--mhba-auction-warn);
+}
+
+.mhba-auction-catalogue__import-problems {
+	color: var(--mhba-auction-problem);
+}
+
+.mhba-auction-catalogue__import-match {
+	color: var(--mhba-auction-warn);
+	overflow-wrap: anywhere;
+}
+
+.mhba-auction-catalogue__import-anyway {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: fit-content;
+	min-height: 44px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.mhba-auction-catalogue__import-anyway input {
+	width: 22px;
+	height: 22px;
+	margin: 0;
+}
+
+.mhba-auction-catalogue__import-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.mhba-auction-catalogue__import .mhba-auction-catalogue__import-check,
+.mhba-auction-catalogue__import .mhba-auction-catalogue__import-add {
+	border-color: var(--mhba-auction-accent);
+	background: var(--mhba-auction-accent);
+	color: #fff;
+	font-weight: 600;
+}
+
+@media (min-width: 800px) {
+	.mhba-auction-catalogue__import-form {
+		grid-template-columns: 1fr 1fr auto;
+		align-items: end;
+	}
+
+	.mhba-auction-catalogue__import-form .mhba-auction-catalogue__error {
+		grid-column: 1 / -1;
+	}
+
+	.mhba-auction-catalogue__import-layout dl {
+		grid-template-columns: max-content 1fr;
+	}
+
+	.mhba-auction-catalogue__import-row {
+		grid-template-columns: 70px 1fr auto;
+	}
+
+	.mhba-auction-catalogue__import-number {
+		grid-column: 1;
+		grid-row: 1;
+	}
+
+	.mhba-auction-catalogue__import-facts,
+	.mhba-auction-catalogue__import-problems,
+	.mhba-auction-catalogue__import-match,
+	.mhba-auction-catalogue__import-anyway {
+		grid-column: 2 / -1;
+	}
+}

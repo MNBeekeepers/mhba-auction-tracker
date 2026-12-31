@@ -1,6 +1,7 @@
 /*
  * Auction catalogue block. Phone-first: one column at 360 px with 44 px+ tap
- * targets; from 800 px the list leaves room on the right for the Item form.
+ * targets, the Item form replacing the list while it's open; from 800 px they
+ * sit side by side.
  * Colours are tokens on the block, so a theme can override them.
  */
 .wp-block-mhba-auction-tracker-catalogue {
@@ -14,6 +15,7 @@
 	--mhba-auction-ok-soft: #e1f1e6;
 	--mhba-auction-warn: #8a5a00;
 	--mhba-auction-warn-soft: #fff1cc;
+	--mhba-auction-problem: #a1281f;
 	--mhba-auction-radius: 10px;
 
 	box-sizing: border-box;
@@ -100,7 +102,7 @@
 
 .mhba-auction-catalogue__error {
 	margin: 0;
-	color: #a1281f;
+	color: var(--mhba-auction-problem);
 }
 
 .mhba-auction-catalogue__event-list {
@@ -164,6 +166,20 @@
 	font-size: 1rem; /* 16px stops iOS zooming in on focus. */
 }
 
+.mhba-auction-catalogue__add {
+	width: 100%;
+	min-height: 52px;
+	padding: 6px 14px;
+	border: 1px solid var(--mhba-auction-accent);
+	border-radius: 8px;
+	background: var(--mhba-auction-accent);
+	color: #fff;
+	font: inherit;
+	font-size: 1rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
 .mhba-auction-catalogue__chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -207,13 +223,43 @@
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr) auto;
 	gap: 4px 12px;
+	width: 100%;
 	min-height: 64px;
-	margin: 0;
 	padding: 14px;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	white-space: normal;
+	cursor: pointer;
 }
 
-.mhba-auction-catalogue__item + .mhba-auction-catalogue__item {
+/* The photo goes under the value, so the description keeps its width on a phone. */
+.mhba-auction-catalogue__item.has-photo .mhba-auction-catalogue__sub {
+	grid-column: 2;
+}
+
+.mhba-auction-catalogue__thumbnail {
+	grid-area: 2 / 3;
+	justify-self: end;
+	width: 48px;
+	height: 48px;
+	border-radius: 6px;
+	object-fit: cover;
+}
+
+.mhba-auction-catalogue__items > li {
+	margin: 0;
+}
+
+.mhba-auction-catalogue__items > li + li {
 	border-top: 1px solid var(--mhba-auction-line);
+}
+
+.mhba-auction-catalogue__item[aria-current="true"] {
+	background: var(--mhba-auction-accent-soft);
 }
 
 .mhba-auction-catalogue__number {
@@ -266,8 +312,214 @@
 	font-weight: 600;
 }
 
-/* On a phone the form will replace the list (next ticket), so it starts hidden. */
+.mhba-auction-catalogue__form {
+	display: grid;
+	gap: 14px;
+	padding: 16px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: var(--mhba-auction-radius);
+	background: var(--mhba-auction-surface);
+}
+
+.mhba-auction-catalogue__form-head {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.mhba-auction-catalogue__form-title {
+	margin: 0;
+	font-size: 1.125rem;
+}
+
+.mhba-auction-catalogue__field {
+	display: grid;
+	gap: 4px;
+	align-content: start;
+	min-width: 0;
+}
+
+.mhba-auction-catalogue__field label {
+	font-weight: 600;
+	font-size: 0.875rem;
+}
+
+.mhba-auction-catalogue__field input,
+.mhba-auction-catalogue__field textarea {
+	width: 100%;
+	min-width: 0;
+	min-height: 48px;
+	padding: 12px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+	background: var(--mhba-auction-surface);
+	color: inherit;
+	font: inherit;
+	font-size: 1rem; /* 16px stops iOS zooming in on focus. */
+}
+
+.mhba-auction-catalogue__field textarea {
+	resize: vertical;
+}
+
+.mhba-auction-catalogue__field.has-problem input,
+.mhba-auction-catalogue__field.has-problem textarea,
+.mhba-auction-catalogue__field.has-problem .mhba-auction-catalogue__photo-buttons button:first-child,
+.mhba-auction-catalogue__field.has-problem .mhba-auction-catalogue__statuses button {
+	border-color: var(--mhba-auction-problem);
+}
+
+.mhba-auction-catalogue__field .mhba-auction-catalogue__error {
+	font-size: 0.875rem;
+}
+
+.mhba-auction-catalogue__hint {
+	margin: 0;
+	color: var(--mhba-auction-muted);
+	font-size: 0.8125rem;
+}
+
+.mhba-auction-catalogue__photo {
+	display: grid;
+	gap: 8px;
+	justify-items: start;
+}
+
+.mhba-auction-catalogue__photo img {
+	max-width: 100%;
+	max-height: 240px;
+	border-radius: 8px;
+}
+
+.mhba-auction-catalogue__photo-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.mhba-auction-catalogue__pair {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+	gap: 12px;
+}
+
+.mhba-auction-catalogue__fields {
+	display: contents; /* Its fields are laid out by the form. */
+}
+
+.mhba-auction-catalogue__donor {
+	position: relative;
+}
+
+.mhba-auction-catalogue__donor-list {
+	position: absolute;
+	z-index: 2;
+	top: 100%;
+	right: 0;
+	left: 0;
+	max-height: 250px;
+	margin: 4px 0 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+	background: var(--mhba-auction-surface);
+	box-shadow: 0 6px 18px rgb(0 0 0 / 15%);
+}
+
+.mhba-auction-catalogue__donor-list li {
+	display: grid;
+	align-content: center;
+	min-height: 48px;
+	margin: 0;
+	padding: 8px 12px;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+
+.mhba-auction-catalogue__donor-list li:hover,
+.mhba-auction-catalogue__donor-list li[aria-selected="true"] {
+	background: var(--mhba-auction-accent-soft);
+}
+
+.mhba-auction-catalogue__statuses {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+
+.mhba-auction-catalogue__statuses button,
+.mhba-auction-catalogue__photo-buttons button,
+.mhba-auction-catalogue__back,
+.mhba-auction-catalogue__cancel,
+.mhba-auction-catalogue__save {
+	min-height: 48px;
+	padding: 6px 14px;
+	border: 1px solid var(--mhba-auction-line);
+	border-radius: 8px;
+	background: var(--mhba-auction-surface);
+	color: inherit;
+	font: inherit;
+	font-size: 0.9375rem;
+	cursor: pointer;
+}
+
+.mhba-auction-catalogue__statuses button {
+	min-height: 56px;
+	font-size: 1rem;
+}
+
+.mhba-auction-catalogue__statuses button[aria-pressed="true"] {
+	font-weight: 700;
+	box-shadow: inset 0 0 0 1px currentcolor;
+}
+
+.mhba-auction-catalogue__statuses .is-pledged[aria-pressed="true"] {
+	border-color: var(--mhba-auction-warn);
+	background: var(--mhba-auction-warn-soft);
+	color: var(--mhba-auction-warn);
+}
+
+.mhba-auction-catalogue__statuses .is-received[aria-pressed="true"] {
+	border-color: var(--mhba-auction-ok);
+	background: var(--mhba-auction-ok-soft);
+	color: var(--mhba-auction-ok);
+}
+
+.mhba-auction-catalogue__actions {
+	display: flex;
+	gap: 8px;
+}
+
+.mhba-auction-catalogue__save {
+	flex: 1;
+	border-color: var(--mhba-auction-accent);
+	background: var(--mhba-auction-accent);
+	color: #fff;
+	font-weight: 600;
+}
+
+.mhba-auction-catalogue__photo-buttons button:disabled,
+.mhba-auction-catalogue__save:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+
+.mhba-auction-catalogue__saved {
+	margin: 0;
+	color: var(--mhba-auction-ok);
+	font-weight: 600;
+}
+
 .mhba-auction-catalogue__detail {
+	min-width: 0;
+	scroll-margin-top: 12px;
+}
+
+/* Phone: the form replaces the list while it's open; with none open there's no form side. */
+.mhba-auction-catalogue__layout.is-form-open .mhba-auction-catalogue__list-side,
+.mhba-auction-catalogue__layout:not(.is-form-open) .mhba-auction-catalogue__detail {
 	display: none;
 }
 
@@ -277,17 +529,27 @@
 		align-items: start;
 	}
 
+	.mhba-auction-catalogue__layout.is-form-open .mhba-auction-catalogue__list-side,
+	.mhba-auction-catalogue__layout:not(.is-form-open) .mhba-auction-catalogue__detail {
+		display: grid;
+	}
+
+	/* Follows the list down, scrolling by itself where the form is taller than the window. */
 	.mhba-auction-catalogue__detail {
-		display: block;
 		position: sticky;
 		top: 12px;
+		max-height: calc(100vh - 24px);
+		overflow-y: auto;
+	}
+
+	.mhba-auction-catalogue__layout:not(.is-form-open) .mhba-auction-catalogue__detail {
 		padding: 16px;
 		border: 1px dashed var(--mhba-auction-line);
 		border-radius: var(--mhba-auction-radius);
-		color: var(--mhba-auction-muted);
 	}
 
-	.mhba-auction-catalogue__detail p {
-		margin: 0;
+	/* Side by side, the list stays in view, so the back button isn't needed. */
+	.mhba-auction-catalogue__back {
+		display: none;
 	}
 }

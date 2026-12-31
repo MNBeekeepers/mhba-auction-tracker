@@ -12,6 +12,9 @@ class MHBA_Auction_Items {
 
 	const POST_TYPE = 'mhba_auction_item';
 
+	/** The Item's one text, its description: stored as the post title, and named as REST names it. */
+	const DESCRIPTION = 'title';
+
 	const DONOR           = 'mhba_auction_donor';
 	const QUANTITY        = 'mhba_auction_quantity';
 	const ESTIMATED_VALUE = 'mhba_auction_estimated_value';
@@ -30,8 +33,17 @@ class MHBA_Auction_Items {
 	/** The Item's Package (post ID): system-assigned, see MHBA_Auction_Packages. */
 	const PACKAGE = 'mhba_auction_package';
 
+	/** The Item's photo (attachment ID): its featured image, under the name REST gives it. */
+	const PHOTO = 'featured_media';
+
+	/** Every catalogue record outside the Trash, auto-drafts aside: the statuses Items, Packages and Donors are looked for in. */
+	const OUTSIDE_TRASH = array( 'publish', 'draft', 'pending', 'private' );
+
 	/** Query var marking an Items query whose Donors and Packages are loaded with it. */
 	const WITH_DONORS_AND_PACKAGES = 'mhba_auction_with_donors_and_packages';
+
+	/** Request field: the name of a Donor to find or make, for the Item's Donor (see link_typed_donor). */
+	const NEW_DONOR_NAME_PARAM = 'mhba_auction_new_donor_name';
 
 	const PLEDGED  = 'pledged';
 	const RECEIVED = 'received';
@@ -42,6 +54,7 @@ class MHBA_Auction_Items {
 		add_action( 'created_' . MHBA_Auction_Events::TAXONOMY, array( __CLASS__, 'start_numbering' ) );
 		add_action( 'wp_after_insert_post', array( __CLASS__, 'after_save' ), 10, 4 );
 		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'reject_invalid_request' ), 10, 2 );
+		add_filter( 'rest_pre_insert_' . self::POST_TYPE, array( __CLASS__, 'link_typed_donor' ), 20, 2 );
 		add_filter( 'wp_insert_post_data', array( __CLASS__, 'save_description_as_plain_text' ), 10, 3 );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_list_fields' ) );
 		add_filter( 'rest_' . self::POST_TYPE . '_query', array( __CLASS__, 'load_donors_and_packages_with_rest_lists' ) );
@@ -97,8 +110,9 @@ class MHBA_Auction_Items {
 
 	/**
 	 * Read-only REST fields the Items list shows, so a list needs no extra
-	 * request per Donor or Package: the Donor's name and the Package number
-	 * (P1, P2, …).
+	 * request per Donor, Package or photo: the Donor's name, the Package number
+	 * (P1, P2, …) and where the photo is. Core loads the photos of a whole
+	 * list in one go.
 	 */
 	public static function register_list_fields(): void {
 		register_rest_field(
@@ -127,6 +141,23 @@ class MHBA_Auction_Items {
 				),
 			)
 		);
+		register_rest_field(
+			self::POST_TYPE,
+			'mhba_auction_photo',
+			array(
+				'get_callback' => array( __CLASS__, 'photo_urls' ),
+				'schema'       => array(
+					'description' => __( "The Item's photo by size (URLs), null if it has none.", 'mhba-auction-tracker' ),
+					'type'        => array( 'object', 'null' ),
+					'context'     => array( 'view', 'edit' ),
+					'readonly'    => true,
+					'properties'  => array(
+						'thumbnail' => array( 'type' => 'string' ),
+						'medium'    => array( 'type' => 'string' ),
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -149,6 +180,22 @@ class MHBA_Auction_Items {
 	public static function package_label( array $item ): string {
 		$package_id = MHBA_Auction_Packages::package_id( $item['id'] );
 		return $package_id ? MHBA_Auction_Packages::label( $package_id ) : '';
+	}
+
+	/**
+	 * Where the Item's photo is, small for the list and larger for the form,
+	 * or null if it has none.
+	 *
+	 * @param array<string, mixed> $item The Item as REST prepares it.
+	 * @return array{thumbnail: string, medium: string}|null
+	 */
+	public static function photo_urls( array $item ): ?array {
+		$photo_id  = (int) get_post_thumbnail_id( $item['id'] );
+		$thumbnail = $photo_id ? wp_get_attachment_image_url( $photo_id, 'thumbnail' ) : false;
+		return $thumbnail ? array(
+			'thumbnail' => $thumbnail,
+			'medium'    => (string) wp_get_attachment_image_url( $photo_id, 'medium' ),
+		) : null;
 	}
 
 	/**
@@ -252,7 +299,8 @@ class MHBA_Auction_Items {
 		}
 		// meta_value is text: compare it as text, so MySQL needn't cast every row.
 		$placeholders = implode( ',', array_fill( 0, count( $donor_ids ), '%s' ) );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- one %s per Donor ID, built above; a grouped count has no core API.
+		$statuses     = implode( ',', array_fill( 0, count( self::OUTSIDE_TRASH ), '%s' ) );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery -- one %s per Donor ID and per status, built above; a grouped count has no core API.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT donor.meta_value AS donor_id, COUNT(*) AS items
@@ -262,10 +310,10 @@ class MHBA_Auction_Items {
 				WHERE donor.meta_key = %s
 					AND donor.meta_value IN ({$placeholders})
 					AND item.post_type = %s
-					AND item.post_status IN ('publish', 'draft', 'pending', 'private')
+					AND item.post_status IN ({$statuses})
 					AND event.term_taxonomy_id = %d
 				GROUP BY donor.meta_value",
-				array_merge( array( self::DONOR ), array_map( 'strval', $donor_ids ), array( self::POST_TYPE, $event->term_taxonomy_id ) )
+				array_merge( array( self::DONOR ), array_map( 'strval', $donor_ids ), array( self::POST_TYPE ), self::OUTSIDE_TRASH, array( $event->term_taxonomy_id ) )
 			)
 		);
 		// phpcs:enable
@@ -330,8 +378,16 @@ class MHBA_Auction_Items {
 	public static function reject_invalid_request( $prepared_post, $request ) {
 		$item_id = (int) ( $prepared_post->ID ?? 0 );
 		$details = is_array( $request['meta'] ) ? $request['meta'] : array();
+		$title   = $request['title'];
+		$title   = is_array( $title ) ? ( $title['raw'] ?? null ) : $title; // Core takes text or { raw: text }.
+		if ( null !== $title ) {
+			$details = array( self::DESCRIPTION => $title ) + $details; // First, as on the form.
+		}
 		if ( null !== $request[ MHBA_Auction_Events::TAXONOMY ] ) {
 			$details[ MHBA_Auction_Events::TAXONOMY ] = $request[ MHBA_Auction_Events::TAXONOMY ];
+		}
+		if ( null !== $request[ self::PHOTO ] ) {
+			$details[ self::PHOTO ] = $request[ self::PHOTO ];
 		}
 
 		$problems = MHBA_Auction_Item_Intake::problems( $details, $item_id );
@@ -349,6 +405,37 @@ class MHBA_Auction_Items {
 	}
 
 	/**
+	 * A request may carry a typed Donor name instead of a Donor: find the
+	 * Donor with that name or make one, and save the Item with it. Runs after
+	 * reject_invalid_request, so nothing is made unless the whole Item passed
+	 * Item intake. A Donor picked by ID wins over a typed name.
+	 *
+	 * @param stdClass|WP_Error $prepared_post The post about to be saved.
+	 * @param WP_REST_Request   $request       The request.
+	 * @return stdClass|WP_Error
+	 */
+	public static function link_typed_donor( $prepared_post, $request ) {
+		$name = $request[ self::NEW_DONOR_NAME_PARAM ];
+		if ( is_wp_error( $prepared_post ) || ! is_string( $name ) || '' === MHBA_Auction_Donors::clean_name( $name ) ) {
+			return $prepared_post;
+		}
+		$meta = is_array( $request['meta'] ) ? $request['meta'] : array();
+		if ( ! empty( $meta[ self::DONOR ] ) ) {
+			return $prepared_post;
+		}
+		if ( ! current_user_can( MHBA_Auction_Capabilities::MANAGE ) ) {
+			return new WP_Error( 'rest_cannot_create', __( 'Sorry, you are not allowed to create Donors.', 'mhba-auction-tracker' ), array( 'status' => rest_authorization_required_code() ) );
+		}
+		$donor_id = MHBA_Auction_Donors::find_or_create_by_name( $name );
+		if ( ! $donor_id ) {
+			return new WP_Error( 'rest_invalid_param', __( 'The Donor could not be created.', 'mhba-auction-tracker' ), array( 'status' => 500 ) );
+		}
+		$meta[ self::DONOR ] = $donor_id;
+		$request['meta']     = $meta;
+		return $prepared_post;
+	}
+
+	/**
 	 * Keep the description as plain text, stored exactly as typed. Without
 	 * this, core's kses filter turns "&" into "&amp;" for users without
 	 * unfiltered_html (managers don't have it). Same approach as Donor names.
@@ -362,8 +449,17 @@ class MHBA_Auction_Items {
 		if ( self::POST_TYPE !== ( $data['post_type'] ?? '' ) || ! isset( $unsanitized_postarr['post_title'] ) ) {
 			return $data;
 		}
-		$data['post_title'] = wp_slash( sanitize_text_field( wp_unslash( (string) $unsanitized_postarr['post_title'] ) ) );
+		$data['post_title'] = wp_slash( self::plain_description( wp_unslash( (string) $unsanitized_postarr['post_title'] ) ) );
 		return $data;
+	}
+
+	/**
+	 * A description as it's stored: one line of plain text.
+	 *
+	 * @param string $description The description as typed (unslashed).
+	 */
+	public static function plain_description( string $description ): string {
+		return sanitize_text_field( $description );
 	}
 
 	/**

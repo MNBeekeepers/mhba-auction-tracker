@@ -31,6 +31,29 @@ class MHBA_Auction_REST_Catalogue_Controller extends WP_REST_Posts_Controller {
 	}
 
 	/**
+	 * Core's "Invalid post ID." in plain words: someone deleted the record
+	 * while it was on another person's screen.
+	 *
+	 * @param int $id The record's ID.
+	 * @return WP_Post|WP_Error
+	 */
+	protected function get_post( $id ) {
+		$post = parent::get_post( $id );
+		if ( ! is_wp_error( $post ) ) {
+			return $post;
+		}
+		return new WP_Error(
+			$post->get_error_code(),
+			sprintf(
+				/* translators: %s: the kind of record, e.g. "Package". */
+				__( "This %s isn't there any more. It may have been deleted.", 'mhba-auction-tracker' ),
+				get_post_type_object( $this->post_type )->labels->singular_name
+			),
+			$post->get_error_data()
+		);
+	}
+
+	/**
 	 * A WP_Error if the current user can't read Donors, otherwise null.
 	 */
 	private function check_can_read(): ?WP_Error {

@@ -47,6 +47,18 @@ class Test_MHBA_Auction_Anonymous_Donor extends WP_UnitTestCase {
 		$this->assertSame( 'Anonymous', $donor->post_title );
 	}
 
+	public function test_a_donor_someone_already_named_anonymous_is_used_rather_than_making_a_second() {
+		$existing = self::factory()->post->create(
+			array(
+				'post_type'  => MHBA_Auction_Donors::POST_TYPE,
+				'post_title' => 'anonymous',
+			)
+		);
+
+		$this->assertSame( $existing, MHBA_Auction_Donors::anonymous()->ID );
+		$this->assertSame( $existing, (int) get_option( MHBA_Auction_Donors::ANONYMOUS_OPTION ) );
+	}
+
 	/**
 	 * @return array<string, array{0: callable(int): mixed}>
 	 */
