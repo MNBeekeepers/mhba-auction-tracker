@@ -226,17 +226,17 @@
 			return el(
 				wp.element.Fragment,
 				null,
-				el( 'h3', { id, className: 'mhba-auction-packages__title' }, pack.title ),
+				el( 'h3', { id, className: 'mhba-auction-catalogue__packages-title' }, pack.title ),
 				el(
 					'button',
-					{ ref: button, type: 'button', id: id + '-rename', className: 'mhba-auction-packages__rename', 'aria-labelledby': id + '-rename ' + id, onClick: () => setTyped( pack.title ) },
+					{ ref: button, type: 'button', id: id + '-rename', className: 'mhba-auction-catalogue__packages-rename', 'aria-labelledby': id + '-rename ' + id, onClick: () => setTyped( pack.title ) },
 					__( 'Rename', 'mhba-auction-tracker' )
 				)
 			);
 		}
 		return el(
 			'form',
-			{ className: 'mhba-auction-packages__form', onSubmit: save },
+			{ className: 'mhba-auction-catalogue__packages-form', onSubmit: save },
 			el( 'input', {
 				ref: box,
 				type: 'text',
@@ -283,21 +283,21 @@
 			problem,
 			el(
 				'ul',
-				{ className: 'mhba-auction-packages' },
+				{ className: 'mhba-auction-catalogue__packages' },
 				list.map( ( pack ) =>
 					el(
 						'li',
-						{ key: pack.id, className: 'mhba-auction-packages__package' },
+						{ key: pack.id, className: 'mhba-auction-catalogue__packages-package' },
 						el(
 							'div',
-							{ className: 'mhba-auction-packages__head' },
+							{ className: 'mhba-auction-catalogue__packages-head' },
 							el( 'span', { className: 'mhba-auction-catalogue__package' }, pack.label || '–' ),
 							el( 'span', { className: 'mhba-auction-catalogue__value' }, money.format( pack.value ) ),
 							el( Title, { pack, onRenamed: replace } )
 						),
 						el(
 							'ul',
-							{ className: 'mhba-auction-packages__items' },
+							{ className: 'mhba-auction-catalogue__packages-items' },
 							pack.items.map( ( item ) =>
 								el(
 									'li',
@@ -306,7 +306,7 @@
 										'button',
 										{ type: 'button', 'aria-current': item.id === openItem ? 'true' : undefined, onClick: () => onOpen( item.id ) },
 										el( 'span', { className: 'mhba-auction-catalogue__number' }, item.number ? '#' + item.number : '–' ),
-										el( 'span', { className: 'mhba-auction-packages__item-title' }, item.title ),
+										el( 'span', { className: 'mhba-auction-catalogue__packages-item-title' }, item.title ),
 										el( 'span', { className: 'mhba-auction-catalogue__value' }, money.format( item.value ) )
 									)
 								)
