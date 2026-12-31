@@ -166,6 +166,20 @@
 	font-size: 1rem; /* 16px stops iOS zooming in on focus. */
 }
 
+.mhba-auction-catalogue__add {
+	width: 100%;
+	min-height: 52px;
+	padding: 6px 14px;
+	border: 1px solid var(--mhba-auction-accent);
+	border-radius: 8px;
+	background: var(--mhba-auction-accent);
+	color: #fff;
+	font: inherit;
+	font-size: 1rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
 .mhba-auction-catalogue__chips {
 	display: flex;
 	flex-wrap: wrap;
