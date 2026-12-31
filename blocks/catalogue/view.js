@@ -43,6 +43,7 @@
 	const LOCATION = 'mhba_auction_location';
 	const PHOTO = 'featured_media';
 	const PACKAGE = 'mhba_auction_package';
+	const EVENT = 'mhba_auction_event';
 	const FORM_KEYS = [ TITLE, PHOTO, DONOR, QUANTITY, ESTIMATED_VALUE, STATUS, LOCATION, PACKAGE ];
 
 	// Sent when what's typed isn't one of the Donors, so Item intake refuses it. The
@@ -511,6 +512,7 @@
 	 *
 	 * @param {Object}        props
 	 * @param {Object}        props.item        The Item's row.
+	 * @param {number}        props.eventId     The Event the page is showing, which a new Item goes into.
 	 * @param {Object[]|null} props.donors      Every Donor, null while they load.
 	 * @param {string}        props.donorsError Why the Donors couldn't be loaded, if they couldn't.
 	 * @param {Function}      props.whenDonors  Returns a promise of every Donor.
@@ -519,7 +521,7 @@
 	 * @param {Function}      props.onSaved     Called with the saved Item's row.
 	 * @param {Function}      props.onClose     Called to go back to the list.
 	 */
-	function ItemForm( { item, donors, donorsError, whenDonors, packages, backLabel, onSaved, onClose } ) {
+	function ItemForm( { item, eventId, donors, donorsError, whenDonors, packages, backLabel, onSaved, onClose } ) {
 		const [ values, setValues ] = useState( () => toValues( item ) );
 		const [ problems, setProblems ] = useState( NO_PROBLEMS );
 		const [ busy, setBusy ] = useState( false );
@@ -580,7 +582,8 @@
 			const donor = await donorToSave( values[ DONOR ], whenDonors );
 			const packageId = packageToSave( item, values[ PACKAGE ], packages.list );
 			return saveItem( item.id, {
-				...( item.id ? {} : { status: 'publish' } ),
+				// The page's Event, which another manager may have stopped being the Current one.
+				...( item.id ? {} : { status: 'publish', [ EVENT ]: [ eventId ] } ),
 				...( donor.name ? { [ NEW_DONOR_NAME ]: donor.name } : {} ),
 				// Only a change: removed, or uploaded by an earlier Save that couldn't attach it.
 				...( ! photo.file && photo.id !== item.photoId ? { [ PHOTO ]: photo.id } : {} ),
@@ -1243,7 +1246,7 @@
 				'div',
 				{ ref: detail, className: 'mhba-auction-catalogue__detail' },
 				item
-					? el( ItemForm, { key: formKey, item, donors, donorsError, whenDonors: () => donorsLoading.current, packages, backLabel: VIEWS[ view ], onSaved: saved, onClose: close } )
+					? el( ItemForm, { key: formKey, item, eventId, donors, donorsError, whenDonors: () => donorsLoading.current, packages, backLabel: VIEWS[ view ], onSaved: saved, onClose: close } )
 					: el( 'p', { className: 'mhba-auction-catalogue__message' }, __( 'Choose an Item to edit.', 'mhba-auction-tracker' ) )
 			)
 		);
