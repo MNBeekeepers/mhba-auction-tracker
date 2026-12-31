@@ -68,6 +68,16 @@ class MHBA_Auction_Donors {
 	}
 
 	/**
+	 * Whether a typed Donor name means the Anonymous Donor: "Anonymous",
+	 * ignoring case and stray spaces.
+	 *
+	 * @param string $name The name as typed.
+	 */
+	public static function means_anonymous( string $name ): bool {
+		return mb_strtolower( self::clean_name( $name ) ) === mb_strtolower( __( 'Anonymous', 'mhba-auction-tracker' ) );
+	}
+
+	/**
 	 * The ID of the Donor with this name, ignoring case and stray spaces, or
 	 * null. Donors in the Trash don't count; if several share the name, the
 	 * oldest is found. One query, so many names are cheap to look up.
@@ -120,11 +130,15 @@ class MHBA_Auction_Donors {
 
 	/**
 	 * The Donor with this name (see find_by_name), made if there isn't one.
+	 * "Anonymous" is the Anonymous Donor, even if another Donor has that name.
 	 * Null if the name is blank or the Donor couldn't be made.
 	 *
 	 * @param string $name The name as typed.
 	 */
 	public static function find_or_create_by_name( string $name ): ?int {
+		if ( self::means_anonymous( $name ) ) {
+			return self::anonymous()?->ID;
+		}
 		return self::find_by_name( $name ) ?? self::create_named( $name );
 	}
 

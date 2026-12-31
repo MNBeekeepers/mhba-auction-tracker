@@ -366,6 +366,18 @@
 	}
 
 	/**
+	 * Whether the Donor box stands for the Anonymous Donor: left empty, or
+	 * "Anonymous" typed. The server has the same rule for typed names
+	 * (MHBA_Auction_Donors::means_anonymous).
+	 *
+	 * @param {{id: number, text: string}} value The Donor box.
+	 */
+	function isAnonymous( value ) {
+		const typed = normalised( value.text );
+		return ! typed || ( ! value.id && typed === normalised( __( 'Anonymous', 'mhba-auction-tracker' ) ) );
+	}
+
+	/**
 	 * The Donors whose name is what's typed in the Donor box, when none is picked.
 	 *
 	 * @param {{id: number, text: string}} value  The Donor box.
@@ -379,15 +391,15 @@
 
 	/**
 	 * The Donor details to save for what's in the Donor box: the Donor picked,
-	 * the one Donor with the name typed, no Donor (the Anonymous Donor) if
-	 * empty, or the typed name for Item intake to make a Donor from.
+	 * the one Donor with the name typed, no Donor for the Anonymous Donor, or
+	 * the typed name for the server to make a Donor from.
 	 *
 	 * @param {{id: number, text: string}} value      The Donor box.
 	 * @param {Function}                   whenDonors Returns a promise of every Donor: Save can be tapped before they load.
 	 * @return {Promise<Object>} The Donor's ID, plus the name to make one from if there's none.
 	 */
 	async function donorToSave( value, whenDonors ) {
-		if ( ! normalised( value.text ) ) {
+		if ( isAnonymous( value ) ) {
 			return { id: 0 };
 		}
 		if ( value.id ) {
@@ -720,6 +732,9 @@
 		 * The line under the Donor box: what Save will do with what's typed.
 		 */
 		function donorHint() {
+			if ( normalised( values[ DONOR ].text ) && ! values[ DONOR ].id && isAnonymous( values[ DONOR ] ) ) {
+				return __( 'This is the Anonymous Donor.', 'mhba-auction-tracker' );
+			}
 			const named = donors ? donorsNamed( values[ DONOR ], donors ) : [];
 			if ( donors && normalised( values[ DONOR ].text ) && ! values[ DONOR ].id && ! named.length ) {
 				return sprintf( /* translators: %s: the name typed. */ __( 'New Donor ‘%s’ will be created when you save.', 'mhba-auction-tracker' ), values[ DONOR ].text.trim() );

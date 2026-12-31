@@ -89,6 +89,38 @@ class Test_MHBA_Auction_Items_New_Donor extends WP_Test_REST_TestCase {
 		$this->assertSame( $donors[0], $this->donor_of( $response ) );
 	}
 
+	/**
+	 * @return array<string, array{string}>
+	 */
+	public static function data_typed_anonymous(): array {
+		return array(
+			'as named'               => array( 'Anonymous' ),
+			'in another case'        => array( 'aNONYMOUS' ),
+			'with spaces, some hard' => array( " \u{00A0}anonymous  " ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_typed_anonymous
+	 */
+	public function test_typing_anonymous_means_the_anonymous_donor( string $typed ) {
+		$donor_id = $this->donor_of( $this->save_with_typed_donor( $typed ) );
+
+		$this->assertSame( MHBA_Auction_Donors::anonymous()->ID, $donor_id );
+		$this->assertSame( array( $donor_id ), $this->donor_ids() );
+	}
+
+	public function test_typing_anonymous_on_an_item_with_a_donor_moves_it_to_the_anonymous_donor() {
+		$item_id = $this->save_with_typed_donor( 'Example Apiary' )->get_data()['id'];
+		$request = new WP_REST_Request( 'POST', self::ROUTE . '/' . $item_id );
+		$request->set_body_params( array( MHBA_Auction_Items::NEW_DONOR_NAME_PARAM => 'anonymous' ) );
+
+		$this->assertSame( 200, rest_get_server()->dispatch( $request )->get_status() );
+
+		$this->assertSame( MHBA_Auction_Donors::anonymous()->ID, (int) get_post_meta( $item_id, MHBA_Auction_Items::DONOR, true ) );
+		$this->assertCount( 2, $this->donor_ids() );
+	}
+
 	public function test_an_existing_name_in_any_case_with_stray_spaces_links_the_existing_donor() {
 		$existing = $this->create_donor( 'Example Apiary' );
 

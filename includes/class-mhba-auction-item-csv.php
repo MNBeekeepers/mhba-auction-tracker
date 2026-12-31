@@ -174,7 +174,7 @@ class MHBA_Auction_Item_CSV {
 
 		// "Anonymous" typed as a name means the Anonymous Donor, as a blank does.
 		$item['donor'] = MHBA_Auction_Donors::clean_name( $item['donor'] );
-		if ( self::comparable( __( 'Anonymous', 'mhba-auction-tracker' ) ) === self::comparable( $item['donor'] ) ) {
+		if ( MHBA_Auction_Donors::means_anonymous( $item['donor'] ) ) {
 			$item['donor'] = '';
 		}
 
