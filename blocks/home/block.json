@@ -1,0 +1,19 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "mhba-auction-tracker/home",
+	"title": "Auction home",
+	"category": "widgets",
+	"icon": "admin-home",
+	"description": "Links to the Auction pages the user's role can use. Put it on the /auction/ page.",
+	"keywords": [ "auction", "home" ],
+	"textdomain": "mhba-auction-tracker",
+	"supports": {
+		"align": [ "wide", "full" ],
+		"html": false,
+		"multiple": false,
+		"reusable": false
+	},
+	"editorScript": "file:./editor.js",
+	"style": "file:./style.css"
+}

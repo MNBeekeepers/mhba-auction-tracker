@@ -945,8 +945,9 @@
 	 */
 	function Screen( { initial } ) {
 		const [ event, setEvent ] = useState( initial );
-		// With no Current Event there is nothing else to do, so the panel starts open.
-		const [ panelOpen, setPanelOpen ] = useState( ! initial.id );
+		// With no Current Event there is nothing else to do, so the panel starts
+		// open; so does the Events link on /auction/, which ends in #events.
+		const [ panelOpen, setPanelOpen ] = useState( ! initial.id || window.location.hash === '#events' );
 
 		function changeEvent( next ) {
 			if ( next.id !== event.id ) {

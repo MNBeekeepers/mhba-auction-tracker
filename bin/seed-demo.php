@@ -6,13 +6,15 @@
  * Makes "Demo Banquet 2027" the Current Event, four Donors (one with a
  * non-ASCII name), a dozen Items saved through REST (so numbering, Packages
  * and validation all run, one of them a draft), and the Auction pages:
- * /auction/ and /auction/catalogue/ carrying the catalogue block, and
- * /auction/donors/ carrying the Donors block.
+ * /auction/ carrying the Auction home block, /auction/catalogue/ the catalogue
+ * block and /auction/donors/ the Donors block.
  *
- * Also a member, "demo-member", at a stand-in for an s2Member level (s2Member
- * isn't installed locally), to give an auction role to in wp-admin.
+ * Also three members at a stand-in for an s2Member level (s2Member isn't
+ * installed locally), each with the password "password": demo-manager,
+ * demo-volunteer, and demo-member, who has no auction role until you give it
+ * one in wp-admin. And a site menu with the Auction link.
  *
- * Runs only on a local or development site. Add to it when a ticket needs
+ * Runs only on a local site, because of those passwords. Add to it when a ticket needs
  * more demo data; keep everything obviously fake.
  *
  * @package MHBA_Auction_Tracker
@@ -24,8 +26,8 @@ defined( 'ABSPATH' ) || exit;
  * Seeds the demo data and prints what it made.
  */
 function mhba_auction_seed_demo(): void {
-	if ( ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) {
-		WP_CLI::error( 'The demo seed runs only on a local or development site.' );
+	if ( 'local' !== wp_get_environment_type() ) {
+		WP_CLI::error( 'The demo seed runs only on a local site.' );
 	}
 	if ( ! class_exists( 'MHBA_Auction_Capabilities' ) ) {
 		WP_CLI::error( 'Activate the MHBA Auction Tracker plugin first: npm run wp -- plugin activate mhba-auction-tracker' );
@@ -111,39 +113,118 @@ function mhba_auction_seed_demo(): void {
 		);
 	}
 
-	$auction = mhba_auction_seed_page( 'auction', 'Auction', 0, '' );
+	$auction = mhba_auction_seed_page( 'auction', 'Auction', 0, '<!-- wp:mhba-auction-tracker/home {"align":"wide"} /-->' );
 	$page    = mhba_auction_seed_page( 'auction/catalogue', 'Catalogue', $auction, '<!-- wp:mhba-auction-tracker/catalogue {"align":"wide"} /-->' );
 	mhba_auction_seed_page( 'auction/donors', 'Donors', $auction, '<!-- wp:mhba-auction-tracker/donors {"align":"wide"} /-->' );
 
-	mhba_auction_seed_member();
+	mhba_auction_seed_users();
+	mhba_auction_seed_menu();
 
+	WP_CLI::log( 'Log in as demo-manager, demo-volunteer or demo-member, password "password".' );
 	WP_CLI::success( sprintf( 'Demo data ready: %d Items in "Demo Banquet 2027". Open %s', count( $items ), get_permalink( $page ) ) );
 }
 
 /**
- * Makes stand-ins for the s2Member Level 1 and 2 roles, and a member with Level 1.
+ * Makes stand-ins for the s2Member Level 1 and 2 roles, and three members with
+ * Level 1: a plain one, an Auction manager and an Auction volunteer. Their
+ * password is "password" (as admin's is), which is why this never runs on a
+ * live site.
  */
-function mhba_auction_seed_member(): void {
+function mhba_auction_seed_users(): void {
 	$caps = array( 'read' => true );
 	foreach ( array( 1, 2 ) as $level ) {
 		$caps[ 'access_s2member_level' . $level ] = true;
 		add_role( 's2member_level' . $level, sprintf( 's2Member Level %d (stand-in)', $level ), $caps );
 	}
-	if ( ! username_exists( 'demo-member' ) ) {
-		$member_id = wp_insert_user(
+	mhba_auction_seed_user( 'demo-member', 'Demo Member' );
+	mhba_auction_seed_user( 'demo-manager', 'Demo Manager', MHBA_Auction_Roles::MANAGER );
+	mhba_auction_seed_user( 'demo-volunteer', 'Demo Volunteer', MHBA_Auction_Roles::VOLUNTEER );
+}
+
+/**
+ * Makes a member who can log in, if there isn't one yet. One from an earlier
+ * run gets the known password, and keeps the roles it has now.
+ *
+ * @param string $login        Login name.
+ * @param string $name         Display name.
+ * @param string $auction_role Auction role to add beside the level, or ''.
+ */
+function mhba_auction_seed_user( string $login, string $name, string $auction_role = '' ): void {
+	$user = get_user_by( 'login', $login );
+	if ( $user ) {
+		if ( ! wp_check_password( 'password', $user->user_pass, $user->ID ) ) {
+			wp_set_password( 'password', $user->ID );
+		}
+		return;
+	}
+	$user_id = wp_insert_user(
+		array(
+			'user_login'   => $login,
+			'user_pass'    => 'password',
+			'user_email'   => $login . '@example.com',
+			'display_name' => $name,
+			'role'         => 's2member_level1',
+		)
+	);
+	if ( is_wp_error( $user_id ) ) {
+		WP_CLI::error( $user_id );
+	}
+	if ( $auction_role ) {
+		get_userdata( $user_id )->add_role( $auction_role );
+	}
+	WP_CLI::log( 'Created user ' . $login );
+}
+
+/**
+ * Makes the site's menu, with Home and the Auction link: a Navigation menu for
+ * a block theme (its header shows the newest one), or a classic menu in each
+ * empty menu location of a classic theme.
+ */
+function mhba_auction_seed_menu(): void {
+	$links = array(
+		'Home'    => home_url( '/' ),
+		'Auction' => home_url( '/auction/' ),
+	);
+	if ( wp_is_block_theme() ) {
+		if ( get_page_by_path( 'demo-menu', OBJECT, 'wp_navigation' ) ) {
+			return;
+		}
+		$blocks = '';
+		foreach ( $links as $label => $url ) {
+			$blocks .= sprintf( '<!-- wp:navigation-link {"label":"%s","url":"%s","kind":"custom","isTopLevelLink":true} /-->', $label, $url );
+		}
+		wp_insert_post(
 			array(
-				'user_login'   => 'demo-member',
-				'user_pass'    => wp_generate_password(),
-				'user_email'   => 'demo-member@example.com',
-				'display_name' => 'Demo Member',
-				'role'         => 's2member_level1',
+				'post_type'    => 'wp_navigation',
+				'post_title'   => 'Demo menu',
+				'post_name'    => 'demo-menu',
+				'post_status'  => 'publish',
+				'post_content' => $blocks,
 			)
 		);
-		if ( is_wp_error( $member_id ) ) {
-			WP_CLI::error( $member_id );
-		}
-		WP_CLI::log( 'Created user demo-member' );
+		WP_CLI::log( 'Created the Navigation menu "Demo menu"' );
+		return;
 	}
+
+	$menu    = wp_get_nav_menu_object( 'Demo menu' );
+	$menu_id = $menu ? $menu->term_id : wp_create_nav_menu( 'Demo menu' );
+	if ( ! $menu ) {
+		foreach ( $links as $label => $url ) {
+			wp_update_nav_menu_item(
+				$menu_id,
+				0,
+				array(
+					'menu-item-title'  => $label,
+					'menu-item-url'    => $url,
+					'menu-item-type'   => 'custom',
+					'menu-item-status' => 'publish',
+				)
+			);
+		}
+		WP_CLI::log( 'Created the classic menu "Demo menu"' );
+	}
+	$locations = array_filter( get_nav_menu_locations() );
+	set_theme_mod( 'nav_menu_locations', $locations + array_fill_keys( array_keys( get_registered_nav_menus() ), $menu_id ) );
 }
 
 /**
@@ -179,7 +260,8 @@ function mhba_auction_seed_find_or_create( string $post_type, string $title, arr
 }
 
 /**
- * The ID of the published page at this path, made if missing.
+ * The ID of the published page at this path, made if missing. An empty page
+ * from an earlier run gets the block.
  *
  * @param string $path    Page path, e.g. auction/catalogue.
  * @param string $title   Page title.
@@ -189,6 +271,15 @@ function mhba_auction_seed_find_or_create( string $post_type, string $title, arr
 function mhba_auction_seed_page( string $path, string $title, int $parent_id, string $content ): int {
 	$page = get_page_by_path( $path );
 	if ( $page ) {
+		if ( '' === $page->post_content && '' !== $content ) {
+			wp_update_post(
+				array(
+					'ID'           => $page->ID,
+					'post_content' => $content,
+				)
+			);
+			WP_CLI::log( sprintf( 'Added the block to page /%s/', $path ) );
+		}
 		return $page->ID;
 	}
 	WP_CLI::log( sprintf( 'Created page /%s/', $path ) );
