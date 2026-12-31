@@ -26,12 +26,11 @@
 	 * @param {Object} record The Package as the REST API returns it.
 	 */
 	function toPackage( record ) {
-		const number = Number( record.meta.mhba_auction_package_number ) || 0;
 		const contents = record.mhba_auction_contents;
 		return {
 			id: record.id,
-			number,
-			label: number ? 'P' + number : '',
+			number: Number( record.meta.mhba_auction_package_number ) || 0,
+			label: contents.label,
 			title: record.title.raw,
 			items: [ ...contents.items ].sort( ( a, b ) => a.number - b.number ),
 			value: contents.total_estimated_value,

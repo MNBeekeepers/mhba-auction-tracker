@@ -278,11 +278,12 @@ class MHBA_Auction_Packages {
 			array(
 				'get_callback' => array( __CLASS__, 'contents' ),
 				'schema'       => array(
-					'description' => __( "The Package's Items, their total estimated value and whether it can be sold in parts.", 'mhba-auction-tracker' ),
+					'description' => __( "The Package's number as shown (P1), its Items, their total estimated value and whether it can be sold in parts.", 'mhba-auction-tracker' ),
 					'type'        => 'object',
 					'context'     => array( 'view', 'edit' ),
 					'readonly'    => true,
 					'properties'  => array(
+						'label'                 => array( 'type' => 'string' ),
 						'items'                 => array(
 							'type'  => 'array',
 							'items' => array(
@@ -359,7 +360,7 @@ class MHBA_Auction_Packages {
 	 * What the Package holds, for the REST field.
 	 *
 	 * @param array<string, mixed> $package The Package as REST prepares it.
-	 * @return array{items: array<int, array<string, mixed>>, total_estimated_value: float, sells_in_parts: bool}
+	 * @return array{label: string, items: array<int, array<string, mixed>>, total_estimated_value: float, sells_in_parts: bool}
 	 */
 	public static function contents( array $package ): array {
 		$item_ids = self::$listed_items[ $package['id'] ] ?? self::items( $package['id'] );
@@ -367,6 +368,7 @@ class MHBA_Auction_Packages {
 
 		$total = self::total_of( $item_ids ); // Loads the Items' meta for the rest.
 		return array(
+			'label'                 => self::label( $package['id'] ),
 			'items'                 => array_map(
 				static fn( int $item_id ): array => array(
 					'id'     => $item_id,

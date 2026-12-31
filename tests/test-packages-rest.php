@@ -127,6 +127,7 @@ class Test_MHBA_Auction_Packages_REST extends WP_Test_REST_TestCase {
 		$this->assertSame( 'Honey extractor', $listed[ $kit ]['title']['raw'] );
 		$this->assertSame(
 			array(
+				'label'                 => 'P1',
 				'items'                 => array(
 					array(
 						'id'     => $extractor,
