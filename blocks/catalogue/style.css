@@ -403,6 +403,10 @@
 	gap: 12px;
 }
 
+.mhba-auction-catalogue__fields {
+	display: contents; /* Its fields are laid out by the form. */
+}
+
 .mhba-auction-catalogue__donor {
 	position: relative;
 }

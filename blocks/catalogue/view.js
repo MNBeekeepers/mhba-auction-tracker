@@ -421,9 +421,10 @@
 	 * @param {Object}                     props.input    Props for the text box from the form's field().
 	 * @param {{id: number, text: string}} props.value    The Donor picked and the text shown.
 	 * @param {Object[]|null}              props.donors   Every Donor, null while they load.
+	 * @param {boolean}                    props.disabled Whether the Item is being saved.
 	 * @param {Function}                   props.onChange Called with the new value.
 	 */
-	function DonorBox( { input, value, donors, onChange } ) {
+	function DonorBox( { input, value, donors, disabled, onChange } ) {
 		const [ open, setOpen ] = useState( false );
 		const [ active, setActive ] = useState( -1 );
 		const listId = input.id + '-list';
@@ -431,6 +432,13 @@
 		const typed = value.id ? '' : value.text.trim().toLowerCase();
 		const offered = ( donors || [] ).filter( ( d ) => ( d.name + ' ' + d.organisation ).toLowerCase().includes( typed ) );
 		const showing = open && offered.length > 0;
+
+		// A disabled box gets no blur, which would otherwise close the list.
+		useEffect( () => {
+			if ( disabled ) {
+				show( false );
+			}
+		}, [ disabled ] );
 
 		function show( isOpen ) {
 			setOpen( isOpen );
@@ -530,6 +538,7 @@
 		const form = useRef( null );
 		const photoInput = useRef( null );
 		const cameraInput = useRef( null );
+		const focusBeforeSave = useRef( null );
 		const photo = values[ PHOTO ];
 
 		// Save is at the bottom: take the person to the first field to fix, which may be out of view.
@@ -541,6 +550,18 @@
 				first.scrollIntoView( { block: 'center' } );
 			}
 		}, [ problems ] );
+
+		// Disabling what the person was using while the Item is saved drops the focus:
+		// give it back, unless they've moved on or were taken to a field to fix.
+		useEffect( () => {
+			const before = focusBeforeSave.current;
+			if ( ! busy && before ) {
+				focusBeforeSave.current = null;
+				if ( ! document.activeElement || document.activeElement === document.body ) {
+					before.focus( { preventScroll: true } );
+				}
+			}
+		}, [ busy ] );
 
 		function changeField( key, value ) {
 			setValues( ( now ) => ( { ...now, [ key ]: value } ) );
@@ -617,6 +638,7 @@
 		// uploaded, so no photo is left behind in the Media Library.
 		async function save( e ) {
 			e.preventDefault();
+			focusBeforeSave.current = form.current.contains( document.activeElement ) ? document.activeElement : null;
 			setBusy( true );
 			setSaved( false );
 			setProblems( NO_PROBLEMS );
@@ -764,33 +786,38 @@
 						: __( 'New Item', 'mhba-auction-tracker' )
 				)
 			),
-			field( TITLE, __( 'Description', 'mhba-auction-tracker' ), box( TITLE, 'textarea', { rows: 2 } ) ),
-			field( PHOTO, __( 'Photo', 'mhba-auction-tracker' ), photoControl ),
-			field(
-				DONOR,
-				__( 'Donor', 'mhba-auction-tracker' ),
-				( tied ) => el( DonorBox, { input: tied, value: values[ DONOR ], donors, onChange: ( value ) => changeField( DONOR, value ) } ),
-				donorsError || donorHint()
-			),
+			// Nothing can be changed while it's being saved: the answer would overwrite it, or "Saved." show over it.
 			el(
-				'div',
-				{ className: 'mhba-auction-catalogue__pair' },
-				// Text boxes, not number ones: those hand over nothing at all when what's typed isn't a number.
-				field( QUANTITY, __( 'Quantity', 'mhba-auction-tracker' ), box( QUANTITY, 'input', { type: 'text', inputMode: 'numeric' } ) ),
+				'fieldset',
+				{ className: 'mhba-auction-catalogue__fields', disabled: busy },
+				field( TITLE, __( 'Description', 'mhba-auction-tracker' ), box( TITLE, 'textarea', { rows: 2 } ) ),
+				field( PHOTO, __( 'Photo', 'mhba-auction-tracker' ), photoControl ),
 				field(
-					ESTIMATED_VALUE,
-					__( 'Estimated value ($)', 'mhba-auction-tracker' ),
-					box( ESTIMATED_VALUE, 'input', { type: 'text', inputMode: 'decimal' } ),
-					__( 'For the whole quantity.', 'mhba-auction-tracker' )
+					DONOR,
+					__( 'Donor', 'mhba-auction-tracker' ),
+					( tied ) => el( DonorBox, { input: tied, value: values[ DONOR ], donors, disabled: busy, onChange: ( value ) => changeField( DONOR, value ) } ),
+					donorsError || donorHint()
+				),
+				el(
+					'div',
+					{ className: 'mhba-auction-catalogue__pair' },
+					// Text boxes, not number ones: those hand over nothing at all when what's typed isn't a number.
+					field( QUANTITY, __( 'Quantity', 'mhba-auction-tracker' ), box( QUANTITY, 'input', { type: 'text', inputMode: 'numeric' } ) ),
+					field(
+						ESTIMATED_VALUE,
+						__( 'Estimated value ($)', 'mhba-auction-tracker' ),
+						box( ESTIMATED_VALUE, 'input', { type: 'text', inputMode: 'decimal' } ),
+						__( 'For the whole quantity.', 'mhba-auction-tracker' )
+					)
+				),
+				field( STATUS, __( 'Pledged or Received', 'mhba-auction-tracker' ), statusButtons ),
+				field( LOCATION, __( 'Where the Item is now', 'mhba-auction-tracker' ), box( LOCATION, 'input', { type: 'text' } ) ),
+				field(
+					PACKAGE,
+					__( 'Package', 'mhba-auction-tracker' ),
+					( tied ) => el( PackageChoice, { input: tied, row: item, value: values[ PACKAGE ], packages, onChange: ( value ) => changeField( PACKAGE, value ) } ),
+					packageHint( values[ PACKAGE ], packages )
 				)
-			),
-			field( STATUS, __( 'Pledged or Received', 'mhba-auction-tracker' ), statusButtons ),
-			field( LOCATION, __( 'Where the Item is now', 'mhba-auction-tracker' ), box( LOCATION, 'input', { type: 'text' } ) ),
-			field(
-				PACKAGE,
-				__( 'Package', 'mhba-auction-tracker' ),
-				( tied ) => el( PackageChoice, { input: tied, row: item, value: values[ PACKAGE ], packages, onChange: ( value ) => changeField( PACKAGE, value ) } ),
-				packageHint( values[ PACKAGE ], packages )
 			),
 			// Just above Save, where the eye is after tapping it.
 			problems.form && el( 'p', { className: 'mhba-auction-catalogue__error', role: 'alert' }, problems.form ),
