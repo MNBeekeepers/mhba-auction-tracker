@@ -240,6 +240,7 @@
 		const [ open, setOpen ] = useState( false );
 		const [ events, setEvents ] = useState( [ current ] );
 		const [ eventId, setEventId ] = useState( current.id );
+		const [ followed, setFollowed ] = useState( current.id ); // The last Current Event the choice was set to.
 		const [ file, setFile ] = useState( null );
 		const [ preview, setPreview ] = useState( null );
 		const [ anyway, setAnyway ] = useState( [] ); // The row numbers of likely duplicates to import anyway.
@@ -260,17 +261,34 @@
 
 		// The Events panel may have changed the Current Event, or added one.
 		useEffect( () => {
-			if ( ! open || busy ) {
+			if ( ! open ) {
 				return;
 			}
 			fetchEvents().then( setEvents, () => {} ); // Without the list, the Current Event is still there to choose.
-		}, [ open, current.id ] );
+		}, [ open, followed ] );
+		// A new Current Event becomes the choice, once a check or an import under way
+		// has ended. A preview is of the old Event, so the file has to be checked again.
 		useEffect( () => {
-			if ( ! busy && current.id !== eventId ) {
-				setEventId( current.id );
-				startAgain();
+			if ( busy || current.id === followed ) {
+				return;
 			}
-		}, [ current.id ] );
+			setFollowed( current.id );
+			if ( current.id === eventId ) {
+				return;
+			}
+			setEvents( ( list ) => ( list.some( ( event ) => event.id === current.id ) ? list : [ current, ...list ] ) );
+			setEventId( current.id );
+			if ( preview ) {
+				startAgain();
+				setError(
+					sprintf(
+						/* translators: %s: the Current Event's name. */
+						__( 'The Current Event is now %s. Check the file again to add its Items there, or choose another Event.', 'mhba-auction-tracker' ),
+						current.name
+					)
+				);
+			}
+		}, [ current.id, busy ] );
 
 		// Leaving the page part-way would leave some rows not added.
 		const adding = progress !== null;
