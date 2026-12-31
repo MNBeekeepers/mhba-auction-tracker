@@ -236,6 +236,20 @@
 	cursor: pointer;
 }
 
+/* The photo goes under the value, so the description keeps its width on a phone. */
+.mhba-auction-catalogue__item.has-photo .mhba-auction-catalogue__sub {
+	grid-column: 2;
+}
+
+.mhba-auction-catalogue__thumbnail {
+	grid-area: 2 / 3;
+	justify-self: end;
+	width: 48px;
+	height: 48px;
+	border-radius: 6px;
+	object-fit: cover;
+}
+
 .mhba-auction-catalogue__items > li {
 	margin: 0;
 }
@@ -350,6 +364,7 @@
 
 .mhba-auction-catalogue__field.has-problem input,
 .mhba-auction-catalogue__field.has-problem textarea,
+.mhba-auction-catalogue__field.has-problem .mhba-auction-catalogue__photo-buttons button:first-child,
 .mhba-auction-catalogue__field.has-problem .mhba-auction-catalogue__statuses button {
 	border-color: var(--mhba-auction-problem);
 }
@@ -362,6 +377,24 @@
 	margin: 0;
 	color: var(--mhba-auction-muted);
 	font-size: 0.8125rem;
+}
+
+.mhba-auction-catalogue__photo {
+	display: grid;
+	gap: 8px;
+	justify-items: start;
+}
+
+.mhba-auction-catalogue__photo img {
+	max-width: 100%;
+	max-height: 240px;
+	border-radius: 8px;
+}
+
+.mhba-auction-catalogue__photo-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
 }
 
 .mhba-auction-catalogue__pair {
@@ -413,6 +446,7 @@
 }
 
 .mhba-auction-catalogue__statuses button,
+.mhba-auction-catalogue__photo-buttons button,
 .mhba-auction-catalogue__back,
 .mhba-auction-catalogue__cancel,
 .mhba-auction-catalogue__save {
@@ -462,6 +496,7 @@
 	font-weight: 600;
 }
 
+.mhba-auction-catalogue__photo-buttons button:disabled,
 .mhba-auction-catalogue__save:disabled {
 	cursor: default;
 	opacity: 0.6;

@@ -19,9 +19,10 @@
 
 	const ITEMS_ROUTE = '/wp/v2/mhba_auction_item';
 	const DONORS_ROUTE = '/wp/v2/mhba_auction_donor';
+	const MEDIA_ROUTE = '/wp/v2/media';
 	const EVENTS_ROUTE = '/wp/v2/mhba_auction_event';
 	const CURRENT_EVENT_ROUTE = '/mhba-auction/v1/current-event';
-	const FIELDS = [ 'id', 'title', 'meta', 'mhba_auction_donor_name', 'mhba_auction_package_label' ];
+	const FIELDS = [ 'id', 'title', 'meta', 'featured_media', 'mhba_auction_donor_name', 'mhba_auction_package_label', 'mhba_auction_photo' ];
 	const PER_PAGE = 100; // The most the REST API returns at once.
 	// Every record that isn't in the Trash: REST lists only published ones unless asked.
 	const STATUSES = 'publish,draft,pending,private';
@@ -38,7 +39,8 @@
 	const ESTIMATED_VALUE = 'mhba_auction_estimated_value';
 	const STATUS = 'mhba_auction_status';
 	const LOCATION = 'mhba_auction_location';
-	const FORM_KEYS = [ TITLE, DONOR, QUANTITY, ESTIMATED_VALUE, STATUS, LOCATION ];
+	const PHOTO = 'featured_media';
+	const FORM_KEYS = [ TITLE, PHOTO, DONOR, QUANTITY, ESTIMATED_VALUE, STATUS, LOCATION ];
 
 	// Sent when what's typed isn't one of the Donors, so Item intake refuses it. The
 	// text itself won't do: a typed number would be taken for a Donor's ID.
@@ -48,9 +50,12 @@
 	// the Donor by this name when it saves the Item.
 	const NEW_DONOR_NAME = 'mhba_auction_new_donor_name';
 
+	// The most pixels a photo keeps on its long side, so a phone's photo uploads quickly.
+	const PHOTO_SIZE = 2000;
+
 	// The open "Item" while a new one is being added, in the URL as ?item=new.
 	const NEW_ITEM = 'new';
-	const BLANK_ROW = { id: 0, number: 0, title: '', donorId: 0, donor: '', value: 0, quantity: 1, status: 'pledged', location: '', packageLabel: '' };
+	const BLANK_ROW = { id: 0, number: 0, title: '', donorId: 0, donor: '', value: 0, quantity: 1, status: 'pledged', location: '', packageLabel: '', photoId: 0, photoThumbnail: '', photoUrl: '' };
 
 	const NO_PROBLEMS = { fields: {}, form: '' };
 
@@ -120,6 +125,7 @@
 	 */
 	function toRow( item ) {
 		const meta = item.meta || {};
+		const photo = item.mhba_auction_photo || {};
 		return {
 			id: item.id,
 			number: Number( meta.mhba_auction_item_number ) || 0,
@@ -131,6 +137,9 @@
 			status: meta[ STATUS ] || 'pledged',
 			location: meta[ LOCATION ] || '',
 			packageLabel: item.mhba_auction_package_label || '',
+			photoId: item.featured_media || 0,
+			photoThumbnail: photo.thumbnail || '',
+			photoUrl: photo.medium || '',
 		};
 	}
 
@@ -231,6 +240,81 @@
 	}
 
 	/**
+	 * The same for a photo that couldn't be saved after the Item's other details were.
+	 *
+	 * @param {Object} error The error wp.apiFetch rejected with.
+	 * @return {{fields: Object, form: string}} Messages.
+	 */
+	function toPhotoProblems( error ) {
+		return {
+			fields: { [ PHOTO ]: ( error && error.message ) || __( 'The photo could not be saved.', 'mhba-auction-tracker' ) },
+			form: __( 'The Item was saved, but its photo was not. Save again to retry the photo.', 'mhba-auction-tracker' ),
+		};
+	}
+
+	/**
+	 * Saves an Item's details.
+	 *
+	 * @param {number} id   The Item, 0 to add one.
+	 * @param {Object} data The details to save, as the REST API takes them.
+	 * @return {Promise<Object>} The saved Item's row.
+	 */
+	async function saveItem( id, data ) {
+		return toRow(
+			await wp.apiFetch( {
+				path: wp.url.addQueryArgs( ITEMS_ROUTE + ( id ? '/' + id : '' ), { context: 'edit', _fields: FIELDS.join( ',' ) } ),
+				method: 'POST',
+				data,
+			} )
+		);
+	}
+
+	/**
+	 * Adds a photo to the Media Library.
+	 *
+	 * @param {File} file The photo, from toUploadablePhoto().
+	 * @return {Promise<number>} Its ID there.
+	 */
+	async function uploadPhoto( file ) {
+		const body = new window.FormData();
+		body.append( 'file', file );
+		return ( await wp.apiFetch( { path: MEDIA_ROUTE, method: 'POST', body } ) ).id;
+	}
+
+	/**
+	 * A picked photo as it's uploaded: a JPEG of at most PHOTO_SIZE on its
+	 * long side, the right way up. Redrawing it also drops what the phone
+	 * stored in the file, such as where it was taken.
+	 *
+	 * @param {File} file The file picked.
+	 * @return {Promise<File>} The JPEG. Rejects if the browser can't read the file as an image.
+	 */
+	async function toUploadablePhoto( file ) {
+		const url = URL.createObjectURL( file );
+		try {
+			const image = new window.Image();
+			image.src = url;
+			await image.decode();
+			const { naturalWidth, naturalHeight } = image; // As shown, so already turned the right way up.
+			const scale = Math.min( 1, PHOTO_SIZE / Math.max( naturalWidth, naturalHeight ) );
+			const canvas = document.createElement( 'canvas' );
+			canvas.width = Math.max( 1, Math.round( naturalWidth * scale ) );
+			canvas.height = Math.max( 1, Math.round( naturalHeight * scale ) );
+			const context = canvas.getContext( '2d' );
+			context.fillStyle = '#fff'; // A JPEG has no transparency: without this it turns black.
+			context.fillRect( 0, 0, canvas.width, canvas.height );
+			context.drawImage( image, 0, 0, canvas.width, canvas.height );
+			const jpeg = await new Promise( ( resolve ) => canvas.toBlob( resolve, 'image/jpeg', 0.85 ) );
+			if ( ! jpeg ) {
+				throw new Error( 'The browser could not make a JPEG.' );
+			}
+			return new window.File( [ jpeg ], ( file.name.replace( /\.[^.]*$/, '' ) || 'photo' ) + '.jpg', { type: 'image/jpeg' } );
+		} finally {
+			URL.revokeObjectURL( url );
+		}
+	}
+
+	/**
 	 * A row as the form's boxes hold it: text, as typed.
 	 *
 	 * @param {Object} row The Item's row.
@@ -238,6 +322,8 @@
 	function toValues( row ) {
 		return {
 			[ TITLE ]: row.title,
+			// The photo shown, plus the file to upload on Save if it was only just picked.
+			[ PHOTO ]: { id: row.photoId, url: row.photoUrl, file: null },
 			// The Donor box's text, and the Donor it stands for: 0 once the text is changed.
 			[ DONOR ]: { id: row.donorId, text: row.donor },
 			[ QUANTITY ]: String( row.quantity ),
@@ -401,7 +487,10 @@
 		const [ problems, setProblems ] = useState( NO_PROBLEMS );
 		const [ busy, setBusy ] = useState( false );
 		const [ saved, setSaved ] = useState( false );
+		const [ readingPhoto, setReadingPhoto ] = useState( false );
 		const form = useRef( null );
+		const photoInput = useRef( null );
+		const photo = values[ PHOTO ];
 
 		// Save is at the bottom: take the person to the first field to fix, which may be out of view.
 		useEffect( () => {
@@ -418,39 +507,93 @@
 			setSaved( false );
 		}
 
-		function save( e ) {
+		// Frees the preview of a picked photo once it's no longer shown.
+		useEffect(
+			() => () => {
+				if ( photo.url.startsWith( 'blob:' ) ) {
+					URL.revokeObjectURL( photo.url );
+				}
+			},
+			[ photo.url ]
+		);
+
+		function pickPhoto( e ) {
+			const picked = e.target.files[ 0 ];
+			e.target.value = ''; // So picking the same file again counts as a change.
+			if ( ! picked ) {
+				return;
+			}
+			setReadingPhoto( true );
+			toUploadablePhoto( picked )
+				.then(
+					( file ) => {
+						changeField( PHOTO, { id: 0, url: URL.createObjectURL( file ), file } );
+						return undefined;
+					},
+					() => __( "That file couldn't be opened as a photo. Please choose a JPEG or PNG.", 'mhba-auction-tracker' )
+				)
+				.then( ( problem ) =>
+					setProblems( ( now ) => ( problem || now.fields[ PHOTO ] ? { ...now, fields: { ...now.fields, [ PHOTO ]: problem } } : now ) )
+				)
+				.finally( () => setReadingPhoto( false ) );
+		}
+
+		async function saveDetails() {
+			const donor = await donorToSave( values[ DONOR ], whenDonors );
+			return saveItem( item.id, {
+				...( item.id ? {} : { status: 'publish' } ),
+				...( donor.name ? { [ NEW_DONOR_NAME ]: donor.name } : {} ),
+				// Only a change: removed, or uploaded by an earlier Save that couldn't attach it.
+				...( ! photo.file && photo.id !== item.photoId ? { [ PHOTO ]: photo.id } : {} ),
+				[ TITLE ]: values[ TITLE ],
+				// As typed, so Item intake judges it and can say what's wrong.
+				meta: {
+					[ DONOR ]: donor.id,
+					[ QUANTITY ]: values[ QUANTITY ].trim(),
+					[ ESTIMATED_VALUE ]: values[ ESTIMATED_VALUE ].trim(),
+					[ STATUS ]: values[ STATUS ],
+					[ LOCATION ]: values[ LOCATION ],
+				},
+			} );
+		}
+
+		/**
+		 * Uploads the picked photo and puts it on the Item. Once uploaded it's
+		 * no longer a file to upload, so another Save only has to attach it.
+		 *
+		 * @param {number} itemId The Item, already saved.
+		 * @return {Promise<Object>} The Item's row, with its photo.
+		 */
+		async function savePhoto( itemId ) {
+			const id = await uploadPhoto( photo.file );
+			setValues( ( now ) => ( { ...now, [ PHOTO ]: { id, url: photo.url, file: null } } ) );
+			return saveItem( itemId, { [ PHOTO ]: id } );
+		}
+
+		// The details go first: an Item with a problem is refused before its photo is
+		// uploaded, so no photo is left behind in the Media Library.
+		async function save( e ) {
 			e.preventDefault();
 			setBusy( true );
 			setSaved( false );
 			setProblems( NO_PROBLEMS );
-			donorToSave( values[ DONOR ], whenDonors )
-				.then( ( donor ) =>
-					wp.apiFetch( {
-						path: wp.url.addQueryArgs( ITEMS_ROUTE + ( item.id ? '/' + item.id : '' ), { context: 'edit', _fields: FIELDS.join( ',' ) } ),
-						method: 'POST',
-						data: {
-							...( item.id ? {} : { status: 'publish' } ),
-							...( donor.name ? { [ NEW_DONOR_NAME ]: donor.name } : {} ),
-							[ TITLE ]: values[ TITLE ],
-							// As typed, so Item intake judges it and can say what's wrong.
-							meta: {
-								[ DONOR ]: donor.id,
-								[ QUANTITY ]: values[ QUANTITY ].trim(),
-								[ ESTIMATED_VALUE ]: values[ ESTIMATED_VALUE ].trim(),
-								[ STATUS ]: values[ STATUS ],
-								[ LOCATION ]: values[ LOCATION ],
-							},
-						},
-					} )
-				)
-				.then( ( response ) => {
-					const row = toRow( response );
-					setValues( toValues( row ) );
-					setSaved( true );
+			let detailsSaved = false;
+			try {
+				let row = await saveDetails();
+				detailsSaved = true;
+				setValues( { ...toValues( row ), ...( photo.file ? { [ PHOTO ]: photo } : {} ) } );
+				onSaved( row );
+				if ( photo.file ) {
+					row = await savePhoto( row.id );
+					setValues( ( now ) => ( { ...now, [ PHOTO ]: toValues( row )[ PHOTO ] } ) );
 					onSaved( row );
-				} )
-				.catch( ( error ) => setProblems( toProblems( error ) ) )
-				.finally( () => setBusy( false ) );
+				}
+				setSaved( true );
+			} catch ( error ) {
+				setProblems( detailsSaved ? toPhotoProblems( error ) : toProblems( error ) );
+			} finally {
+				setBusy( false );
+			}
 		}
 
 		/**
@@ -501,6 +644,35 @@
 		}
 
 		/**
+		 * The photo and its buttons. With no `capture` on the file input, a phone
+		 * offers its camera and its photo library; a laptop opens a file picker.
+		 */
+		function photoControl( tied ) {
+			const idle = photo.url ? __( 'Replace photo', 'mhba-auction-tracker' ) : __( 'Add a photo', 'mhba-auction-tracker' );
+			return el(
+				'div',
+				{ className: 'mhba-auction-catalogue__photo' },
+				photo.url && el( 'img', { src: photo.url, alt: __( "The Item's photo", 'mhba-auction-tracker' ) } ),
+				el(
+					'div',
+					{ className: 'mhba-auction-catalogue__photo-buttons' },
+					el(
+						'button',
+						{ ...tied, type: 'button', disabled: busy || readingPhoto, onClick: () => photoInput.current.click() },
+						readingPhoto ? __( 'Opening the photo…', 'mhba-auction-tracker' ) : idle
+					),
+					photo.url &&
+						el(
+							'button',
+							{ type: 'button', disabled: busy || readingPhoto, onClick: () => changeField( PHOTO, { id: 0, url: '', file: null } ) },
+							__( 'Remove photo', 'mhba-auction-tracker' )
+						)
+				),
+				el( 'input', { ref: photoInput, type: 'file', accept: 'image/*', hidden: true, onChange: pickPhoto } )
+			);
+		}
+
+		/**
 		 * The line under the Donor box: what Save will do with what's typed.
 		 */
 		function donorHint() {
@@ -531,6 +703,7 @@
 				)
 			),
 			field( TITLE, __( 'Description', 'mhba-auction-tracker' ), box( TITLE, 'textarea', { rows: 2 } ) ),
+			field( PHOTO, __( 'Photo', 'mhba-auction-tracker' ), photoControl ),
 			field(
 				DONOR,
 				__( 'Donor', 'mhba-auction-tracker' ),
@@ -560,7 +733,7 @@
 				el( 'button', { type: 'button', className: 'mhba-auction-catalogue__cancel', onClick: onClose }, saved ? __( 'Close', 'mhba-auction-tracker' ) : __( 'Cancel', 'mhba-auction-tracker' ) ),
 				el(
 					'button',
-					{ type: 'submit', className: 'mhba-auction-catalogue__save', disabled: busy },
+					{ type: 'submit', className: 'mhba-auction-catalogue__save', disabled: busy || readingPhoto },
 					busy ? __( 'Saving…', 'mhba-auction-tracker' ) : __( 'Save Item', 'mhba-auction-tracker' )
 				)
 			)
@@ -573,7 +746,7 @@
 			null,
 			el(
 				'button',
-				{ type: 'button', className: 'mhba-auction-catalogue__item', 'aria-current': open ? 'true' : undefined, onClick: onOpen },
+				{ type: 'button', className: 'mhba-auction-catalogue__item' + ( row.photoThumbnail ? ' has-photo' : '' ), 'aria-current': open ? 'true' : undefined, onClick: onOpen },
 				el( 'span', { className: 'mhba-auction-catalogue__number' }, row.number ? '#' + row.number : '–' ),
 				el( 'span', { className: 'mhba-auction-catalogue__title' }, row.title ),
 				el( 'span', { className: 'mhba-auction-catalogue__value' }, money.format( row.value ) ),
@@ -592,7 +765,8 @@
 						STATUS_LABELS[ row.status ] || row.status
 					),
 					row.packageLabel && el( 'span', { className: 'mhba-auction-catalogue__package' }, row.packageLabel )
-				)
+				),
+				row.photoThumbnail && el( 'img', { className: 'mhba-auction-catalogue__thumbnail', src: row.photoThumbnail, alt: '', width: 48, height: 48, loading: 'lazy' } )
 			)
 		);
 	}

@@ -22,7 +22,7 @@ class MHBA_Auction_Item_Intake {
 	 * (as REST sends it); none means the Current Event for a new Item and
 	 * the Item's own Event for an existing one.
 	 *
-	 * @param array<string, mixed> $details Submitted details keyed by their stored names (MHBA_Auction_Items::DESCRIPTION, the fields() keys, the Event and the Package).
+	 * @param array<string, mixed> $details Submitted details keyed by their stored names (MHBA_Auction_Items::DESCRIPTION, the fields() keys, the photo, the Event and the Package).
 	 * @param int                  $item_id The Item being changed, 0 for a new one.
 	 * @return array<string, string> Problem messages keyed by field.
 	 */
@@ -71,6 +71,13 @@ class MHBA_Auction_Item_Intake {
 				return $donor && MHBA_Auction_Donors::POST_TYPE === $donor->post_type && 'trash' !== $donor->post_status
 					? null
 					: __( 'Please choose one of the Donors.', 'mhba-auction-tracker' );
+			case MHBA_Auction_Items::PHOTO:
+				if ( in_array( $value, array( null, '', 0, '0' ), true ) ) {
+					return null; // No photo, or the photo removed.
+				}
+				return is_numeric( $value ) && (int) $value > 0 && wp_attachment_is_image( (int) $value )
+					? null
+					: __( 'The photo must be an image in the Media Library.', 'mhba-auction-tracker' );
 			case MHBA_Auction_Items::QUANTITY:
 				$quantity = is_float( $value ) ? false : filter_var( $value, FILTER_VALIDATE_INT );
 				return false !== $quantity && $quantity >= 1
