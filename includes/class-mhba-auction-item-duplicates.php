@@ -47,7 +47,7 @@ class MHBA_Auction_Item_Duplicates {
 	public static function rule(): string {
 		return sprintf(
 			/* translators: 1: a percentage, 2: a number of characters. */
-			__( 'A row looks like a duplicate when an Item in the Event, or an earlier row in the file, has the same Donor and a similar description. Descriptions are similar when they have the same words, whatever the capitals, punctuation or word order, or when they are at least %1$d%% the same, which catches typing mistakes (only the first %2$d characters are compared for that). Rows and Items with no Donor all count as from the Anonymous Donor. Items in the Trash don’t count. These rows are skipped unless you choose to import them anyway.', 'mhba-auction-tracker' ),
+			__( 'A row is a likely duplicate when an Item in the Event, or an earlier row in the file, has the same Donor and a similar description. Descriptions are similar when they have the same words, whatever the capitals, punctuation or word order, or when they are at least %1$d%% the same, which catches typing mistakes (only the first %2$d characters are compared for that). Rows and Items with no Donor all count as from the Anonymous Donor. Items in the Trash don’t count. These rows are skipped unless you choose to import them anyway.', 'mhba-auction-tracker' ),
 			self::SIMILAR,
 			self::COMPARED
 		);

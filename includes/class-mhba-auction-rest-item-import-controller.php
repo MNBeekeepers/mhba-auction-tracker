@@ -72,7 +72,7 @@ class MHBA_Auction_REST_Item_Import_Controller {
 									'required' => true,
 								),
 								'import_anyway' => array(
-									'description' => __( 'Whether to add the row even if it looks like a duplicate.', 'mhba-auction-tracker' ),
+									'description' => __( 'Whether to add the row even if it is a likely duplicate.', 'mhba-auction-tracker' ),
 									'type'        => 'boolean',
 								),
 							),

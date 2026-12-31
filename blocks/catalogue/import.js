@@ -67,7 +67,7 @@
 		return el(
 			'details',
 			{ className: 'mhba-auction-catalogue__import-layout' },
-			el( 'summary', null, __( 'What the file should look like, and what counts as a duplicate', 'mhba-auction-tracker' ) ),
+			el( 'summary', null, __( 'What the file should look like, and what counts as a likely duplicate', 'mhba-auction-tracker' ) ),
 			el(
 				'p',
 				null,
@@ -223,7 +223,7 @@
 			failure &&
 				el( 'p', null, __( 'You can import the same file again. Rows that were added will be marked as likely duplicates and skipped.', 'mhba-auction-tracker' ) ),
 			el( RowList, { title: __( 'Skipped, because of a problem', 'mhba-auction-tracker' ), rows: skipped } ),
-			el( RowList, { title: __( 'Skipped, because they look like duplicates', 'mhba-auction-tracker' ), rows: duplicates } )
+			el( RowList, { title: __( 'Skipped as likely duplicates', 'mhba-auction-tracker' ), rows: duplicates } )
 		);
 	}
 
@@ -476,8 +476,8 @@
 								title: sprintf(
 									/* translators: %d: number of rows. */
 									_n(
-										'%d row looks like a duplicate and will be skipped, unless you choose to import it anyway',
-										'%d rows look like duplicates and will be skipped, unless you choose to import them anyway',
+										'%d row is a likely duplicate and will be skipped, unless you choose to import it anyway',
+										'%d rows are likely duplicates and will be skipped, unless you choose to import them anyway',
 										flagged.length,
 										'mhba-auction-tracker'
 									),
