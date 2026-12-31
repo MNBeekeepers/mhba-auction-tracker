@@ -8,6 +8,8 @@ build/
 
 # Data exports — bidder/member PII never goes in git
 *.csv
+# …except the fake ones the tests and demos use.
+!tests/fixtures/*.csv
 *.xlsx
 *.xls
 exports/

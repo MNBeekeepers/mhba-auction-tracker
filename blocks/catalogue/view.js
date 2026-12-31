@@ -664,10 +664,12 @@
 	 * Event's Items.
 	 *
 	 * @param {Object} props
-	 * @param {Object} props.initial The Current Event when the page loaded, { id, name }.
+	 * @param {Object} props.initial      The Current Event when the page loaded, { id, name }.
+	 * @param {Object} props.importConfig The import's columns and limits (see import.js).
 	 */
-	function Screen( { initial } ) {
+	function Screen( { initial, importConfig } ) {
 		const [ event, setEvent ] = useState( initial );
+		const [ imports, setImports ] = useState( 0 ); // How many imports have finished: each one reloads the list.
 		// With no Current Event there is nothing else to do, so the panel starts open.
 		const [ panelOpen, setPanelOpen ] = useState( ! initial.id );
 
@@ -698,8 +700,10 @@
 				)
 			),
 			panelOpen && el( EventsPanel, { current: event, onChange: changeEvent } ),
+			event.id > 0 &&
+				el( window.mhbaAuction.ItemImport, { current: event, config: importConfig, fetchEvents, onAdded: () => setImports( ( n ) => n + 1 ) } ),
 			event.id
-				? el( Catalogue, { key: event.id, eventId: event.id } )
+				? el( Catalogue, { key: event.id, eventId: event.id, imports } )
 				: el( 'p', { className: 'mhba-auction-catalogue__message' }, __( 'Add an Event to start cataloguing.', 'mhba-auction-tracker' ) )
 		);
 	}
@@ -709,8 +713,9 @@
 	 *
 	 * @param {Object} props
 	 * @param {number} props.eventId The Event's term ID.
+	 * @param {number} props.imports Changes when an import has finished, to load its Items.
 	 */
-	function Catalogue( { eventId } ) {
+	function Catalogue( { eventId, imports } ) {
 		const [ rows, setRows ] = useState( null );
 		const [ error, setError ] = useState( '' );
 		const [ query, setQuery ] = useState( '' );
@@ -730,7 +735,7 @@
 			fetchItems( eventId ).then( setRows, ( e ) =>
 				setError( ( e && e.message ) || __( 'The Items could not be loaded.', 'mhba-auction-tracker' ) )
 			);
-		}, [ eventId ] );
+		}, [ eventId, imports ] );
 
 		useEffect( () => {
 			const onPop = () => {
@@ -886,7 +891,10 @@
 
 	document.querySelectorAll( '.wp-block-mhba-auction-tracker-catalogue[data-event-id]' ).forEach( ( root ) => {
 		wp.element.createRoot( root ).render(
-			el( Screen, { initial: { id: Number( root.dataset.eventId ), name: root.dataset.eventName || '' } } )
+			el( Screen, {
+				initial: { id: Number( root.dataset.eventId ), name: root.dataset.eventName || '' },
+				importConfig: JSON.parse( root.dataset.import ),
+			} )
 		);
 	} );
 } )( window.wp );

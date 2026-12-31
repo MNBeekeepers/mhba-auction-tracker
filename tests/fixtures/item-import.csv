@@ -1,0 +1,9 @@
+Donor,Description,Quantity,Estimated value,Pledged or Received,Location,Notes
+Brød & Honning,"Breakfast for two, with honey",1,"$1,250.50",Pledged,,Fake demo row
+Example Apiary,Beeswax pillar candles,6,$45.00,Received,Example shed,
+example apiary,Raw honey sampler,12,84,received,Example shed,
+,Hand-carved honey dipper,,,,,No donor given
+Example Apiary,,2,30,Pledged,,Missing description
+Fictional Farm,Frame of comb honey,half,25,Pledged,,Bad quantity
+Fictional Farm,Bee suit size L,1,lots,Maybe,,Bad value and status
+Fictional Farm,Queen bee voucher,2,40,Pledged,,

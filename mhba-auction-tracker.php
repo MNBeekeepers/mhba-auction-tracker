@@ -31,6 +31,8 @@ require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-catalogue-cont
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-donors-admin.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-items.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-item-intake.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-item-csv.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-item-import-controller.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-items-admin.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-packages.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-packages-admin.php';
@@ -48,6 +50,7 @@ MHBA_Auction_REST_Current_Event_Controller::init();
 MHBA_Auction_Donors::init();
 MHBA_Auction_Donors_Admin::init();
 MHBA_Auction_Items::init();
+MHBA_Auction_REST_Item_Import_Controller::init();
 MHBA_Auction_Items_Admin::init();
 MHBA_Auction_Packages::init();
 MHBA_Auction_Packages_Admin::init();
