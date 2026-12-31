@@ -35,12 +35,11 @@ function parseArgs( argv ) {
 
 ( async () => {
 	const args = parseArgs( process.argv.slice( 2 ) );
-	let problems = [];
+	const problems = [];
 	let site;
 	try {
 		site = await openSite( { user: args.user } );
-		const opened = await site.open( args.path, { width: args.width } );
-		problems = opened.problems;
+		const opened = await site.open( args.path, { width: args.width, problems } );
 		const { page } = opened;
 		if ( args.steps ) {
 			await require( path.resolve( args.steps ) )( page );

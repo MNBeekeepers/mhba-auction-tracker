@@ -29,8 +29,8 @@ after( () => site?.close() );
  * A REST request, made as the page's own user. The page isn't told, so it
  * also stands for another manager working at the same time.
  */
-function rest( page, route, data, method = data ? 'POST' : 'GET' ) {
-	return page.evaluate( ( request ) => window.wp.apiFetch( request ), { path: route, data, method } );
+function rest( page, route, data ) {
+	return page.evaluate( ( request ) => window.wp.apiFetch( request ), { path: route, data, method: data ? 'POST' : 'GET' } );
 }
 
 async function addEvent( page, name ) {
@@ -74,7 +74,7 @@ function itemRow( page, title ) {
 	return page.locator( '.mhba-auction-catalogue__item', { hasText: title } );
 }
 
-/** Hold every request that matches until the returned function is called. */
+/** Hold every POST to a matching address until the returned function is called. */
 async function hold( page, matches ) {
 	let release;
 	const released = new Promise( ( resolve ) => ( release = resolve ) );
@@ -179,6 +179,8 @@ test( 'import a CSV: problem rows and Likely duplicates are skipped, unless chos
 	await section.getByRole( 'button', { name: 'Check the file' } ).click();
 	await section.getByText( '1 row has a problem and will be skipped' ).waitFor();
 	await section.getByText( '4 rows are likely duplicates' ).waitFor();
+	await section.getByText( 'Looks like Item #1: Hand-poured beeswax candles' ).waitFor();
+	assert.equal( await section.locator( '.mhba-auction-catalogue__import-problems li' ).count(), 1, 'The problem row says why.' );
 	await section.getByRole( 'button', { name: 'Add 4 Items' } ).waitFor();
 	assert.equal( await page.locator( '.mhba-auction-catalogue__item' ).count(), 2, 'The preview saves nothing.' );
 
@@ -224,5 +226,9 @@ test( 'the import follows a Current Event changed while a file is being checked'
 	await section.getByText( `The Current Event is now After ${ run }` ).waitFor();
 	assert.equal( await section.getByLabel( 'Add the Items to' ).inputValue(), String( next ) );
 	assert.equal( await section.getByRole( 'button', { name: /^Add \d/ } ).count(), 0, 'The old preview is gone.' );
+	await section.getByRole( 'button', { name: 'Check the file' } ).click();
+	await section.getByRole( 'button', { name: 'Add 5 Items' } ).click();
+	await section.getByText( `5 Items added to After ${ run }.` ).waitFor();
+	assert.equal( ( await rest( page, `${ ITEMS }?mhba_auction_event=${ next }` ) ).length, 5 );
 	await assertNoProblems( opened );
 } );

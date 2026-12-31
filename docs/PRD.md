@@ -159,7 +159,7 @@ Development uses fake test data. The real Item and Zeffy data arrives close to t
   - Zeffy re-import updates without deleting Paddles with Sales.
   - Non-ASCII names round-tripping through the latin1 production database, in both posts and custom tables.
 - PHPUnit runs in the wp-env tests container (`npm run test`).
-- The Auction pages' JavaScript gets no unit tests in v1: the rules it relies on are tested at the REST seam. Each UI ticket ends with a hands-on demo at phone width.
+- The Auction pages' JavaScript gets no unit tests in v1: the rules it relies on are tested at the REST seam, and its main flows in a browser ([ADR-0002](adr/0002-auction-work-on-the-website.md)). Each UI ticket ends with a hands-on demo at phone width.
 - An end-to-end rehearsal with the 2026 spreadsheet's data (anonymised), run as a mock auction the week of February 12.
 
 ## Out of Scope (v1)

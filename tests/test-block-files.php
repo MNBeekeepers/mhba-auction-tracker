@@ -53,9 +53,17 @@ class Test_MHBA_Auction_Block_Files extends WP_UnitTestCase {
 		foreach ( self::files() as $path ) {
 			$area = basename( dirname( $path ) );
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
-			preg_match_all( '/\bmhba-auction-[a-z-]+__[a-z-]*/', file_get_contents( $path ), $classes );
-			foreach ( array_unique( $classes[0] ) as $class ) {
-				if ( ! str_starts_with( $class, "mhba-auction-{$area}__" ) ) {
+			$source = file_get_contents( $path );
+			preg_match_all( '/\bmhba-auction-[a-z-]+__[a-z-]*/', $source, $classes );
+			$classes = $classes[0];
+			if ( str_ends_with( $path, '.css' ) ) {
+				// A stylesheet's every class, but for its comments (which name files).
+				preg_match_all( '/\.\K[a-z][\w-]*/i', preg_replace( '~/\*.*?\*/~s', '', $source ), $styled );
+				$classes = array_merge( $classes, $styled[0] );
+			}
+			foreach ( array_unique( $classes ) as $class ) {
+				// Besides its own: a state on one of them, or the wrapper core names after the block.
+				if ( ! preg_match( "/^(mhba-auction-{$area}__|is-|has-|wp-block-mhba-auction-tracker-{$area}$)/", $class ) ) {
 					$misnamed[] = "blocks/{$area}/" . basename( $path ) . ": {$class}";
 				}
 			}

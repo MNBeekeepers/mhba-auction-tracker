@@ -25,7 +25,7 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
   - `npm run test:mutate -- <file> '<sed expr>' --filter <test>` — prove a test can go red (see `bin/mutate.sh`)
   - `npm run lint` — WordPress Coding Standards (`phpcs.xml.dist`); `npm run lint:fix` fixes what it can
   - `npm run test:js` — Node tests for the dev scripts (`tests/js/*.test.cjs`)
-  - `npm run check` — the repo's check, [`scripts/check`](../scripts/check): shellcheck, lint, then the tests, browser ones last:js and test
+  - `npm run check` — the repo's check, [`scripts/check`](../scripts/check): shellcheck, lint, then every test above
   - `npm run composer -- install` — install the PHPUnit and PHPCS dev dependencies into `vendor/` (once, or after `composer.json` changes)
   - `npm run build:zip` — release zip in `build/`, built from committed files only (see `.gitattributes`)
   - `npm run browse -- <path> [--width=360] [--user=<login>] [--steps=<demo.cjs>]` — open a local page in headless Chrome, logged in, and list console errors, failed requests and sideways scroll; `--steps` clicks through a demo (see `bin/browse.cjs`). Use it to check a screen and before handing Q a demo
