@@ -140,7 +140,9 @@
 
 .mhba-auction-catalogue__import-number,
 .mhba-auction-catalogue__import-facts,
-.mhba-auction-catalogue__import-problems {
+.mhba-auction-catalogue__import-problems,
+.mhba-auction-catalogue__import-match,
+.mhba-auction-catalogue__import-anyway {
 	grid-column: 1 / -1;
 	font-size: 0.875rem;
 }
@@ -177,6 +179,27 @@
 
 .mhba-auction-catalogue__import-problems {
 	color: var(--mhba-auction-problem);
+}
+
+.mhba-auction-catalogue__import-match {
+	color: var(--mhba-auction-warn);
+	overflow-wrap: anywhere;
+}
+
+.mhba-auction-catalogue__import-anyway {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: fit-content;
+	min-height: 44px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.mhba-auction-catalogue__import-anyway input {
+	width: 22px;
+	height: 22px;
+	margin: 0;
 }
 
 .mhba-auction-catalogue__import-actions {
@@ -217,7 +240,9 @@
 	}
 
 	.mhba-auction-catalogue__import-facts,
-	.mhba-auction-catalogue__import-problems {
+	.mhba-auction-catalogue__import-problems,
+	.mhba-auction-catalogue__import-match,
+	.mhba-auction-catalogue__import-anyway {
 		grid-column: 2 / -1;
 	}
 }

@@ -63,13 +63,17 @@ class MHBA_Auction_REST_Item_Import_Controller {
 						'items'       => array(
 							'type'       => 'object',
 							'properties' => array(
-								'row'  => array(
+								'row'           => array(
 									'type'     => 'integer',
 									'required' => true,
 								),
-								'item' => array(
+								'item'          => array(
 									'type'     => 'object',
 									'required' => true,
+								),
+								'import_anyway' => array(
+									'description' => __( 'Whether to add the row even if it looks like a duplicate.', 'mhba-auction-tracker' ),
+									'type'        => 'boolean',
 								),
 							),
 						),
@@ -119,18 +123,29 @@ class MHBA_Auction_REST_Item_Import_Controller {
 			return $read;
 		}
 
-		$new  = array(); // Whether each Donor named is new, so each is looked up once.
-		$rows = array();
+		$duplicates = new MHBA_Auction_Item_Duplicates( $event_id );
+		$donor_ids  = array(); // The Donor each name finds, null if none, so each is looked up once.
+		$rows       = array();
 		foreach ( $read['rows'] as $row ) {
-			$donor         = $row['item']['donor'];
-			$new[ $donor ] = $new[ $donor ] ?? ( '' !== $donor && null === MHBA_Auction_Donors::find_by_name( $donor ) );
-			$rows[]        = array(
-				'row'       => $row['row'],
-				'item'      => $row['item'],
-				'new_donor' => $new[ $donor ],
-				'problems'  => $row['spilled']
-					? array( __( 'This row has something in a column with no heading. If a comma in one of its cells moved the rest along, put that cell in quotes; otherwise give the column a heading.', 'mhba-auction-tracker' ) )
-					: self::problems( $row['item'], $event_id ),
+			$donor = $row['item']['donor'];
+			if ( ! array_key_exists( $donor, $donor_ids ) ) {
+				$donor_ids[ $donor ] = MHBA_Auction_Donors::find_by_name( $donor );
+			}
+			$problems = $row['spilled']
+				? array( __( 'This row has something in a column with no heading. If a comma in one of its cells moved the rest along, put that cell in quotes; otherwise give the column a heading.', 'mhba-auction-tracker' ) )
+				: self::problems( $row['item'], $event_id );
+
+			// A row with a problem won't be added, so it isn't a duplicate and nothing is one of it.
+			$duplicate_of = $problems ? null : $duplicates->find( $row['item'], $donor_ids[ $donor ] );
+			if ( ! $problems ) {
+				$duplicates->add_row( $row['row'], $row['item'], $donor_ids[ $donor ] );
+			}
+			$rows[] = array(
+				'row'          => $row['row'],
+				'item'         => $row['item'],
+				'new_donor'    => '' !== $donor && null === $donor_ids[ $donor ],
+				'problems'     => $problems,
+				'duplicate_of' => $duplicate_of,
 			);
 		}
 		return rest_ensure_response(
@@ -144,7 +159,10 @@ class MHBA_Auction_REST_Item_Import_Controller {
 	/**
 	 * Adds a batch of the preview's rows as Items. Every row is read and
 	 * checked again, since the browser could send anything; a row with a
-	 * problem is skipped and the others are still added.
+	 * problem is skipped and the others are still added. So is a likely
+	 * duplicate, unless the request says to import it anyway. Only what's been
+	 * saved counts here: an earlier row that was itself skipped can't be the
+	 * reason to skip this one, and one from an earlier batch is an Item by now.
 	 *
 	 * @param WP_REST_Request $request The request, with the rows.
 	 * @return WP_REST_Response|WP_Error
@@ -154,17 +172,30 @@ class MHBA_Auction_REST_Item_Import_Controller {
 		if ( is_wp_error( $event_id ) ) {
 			return $event_id;
 		}
-		$added   = array();
-		$skipped = array();
+		$known      = new MHBA_Auction_Item_Duplicates( $event_id );
+		$added      = array();
+		$skipped    = array();
+		$duplicates = array();
 		foreach ( $request['rows'] as $row ) {
-			$item     = MHBA_Auction_Item_CSV::item( $row['item'] );
-			$problems = self::problems( $item, $event_id );
-			$item_id  = $problems ? 0 : self::add( $item, $event_id );
+			$item         = MHBA_Auction_Item_CSV::item( $row['item'] );
+			$problems     = self::problems( $item, $event_id );
+			$approved     = ! empty( $row['import_anyway'] );
+			$duplicate_of = $problems || $approved ? null : $known->find( $item, MHBA_Auction_Donors::find_by_name( $item['donor'] ) );
+			if ( $duplicate_of ) {
+				$duplicates[] = array(
+					'row'          => (int) $row['row'],
+					'duplicate_of' => $duplicate_of,
+				);
+				continue;
+			}
+			$item_id = $problems ? 0 : self::add( $item, $event_id );
 			if ( $item_id ) {
 				$added[] = array(
 					'row' => (int) $row['row'],
 					'id'  => $item_id,
 				);
+				// Its Donor may have been made just now, so it's looked up afresh.
+				$known->add_row( (int) $row['row'], $item, MHBA_Auction_Donors::find_by_name( $item['donor'] ) );
 				continue;
 			}
 			$skipped[] = array(
@@ -174,8 +205,9 @@ class MHBA_Auction_REST_Item_Import_Controller {
 		}
 		return rest_ensure_response(
 			array(
-				'added'   => $added,
-				'skipped' => $skipped,
+				'added'      => $added,
+				'skipped'    => $skipped,
+				'duplicates' => $duplicates,
 			)
 		);
 	}

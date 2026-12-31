@@ -50,6 +50,10 @@ _Avoid_: Unknown donor, no donor
 The rules an Item must pass to be added or changed, whichever way it arrives (edit screen, REST, CSV import). Every Item has a description and a Donor (the Anonymous Donor if none is given), is in at most one Event (one that exists; the Current Event if none is given), never has a typed Item number, and joins only a Package in its own Event. Intake reports every problem at once. The Intake lock will be one of these rules.
 _Avoid_: Item validation, item import (import is one way in)
 
+**Likely duplicate**:
+A row of the Item import with the same Donor and a similar description as an Item already in the Event, or as an earlier row in the file. It's skipped unless the Auction manager chooses to import it anyway. The import screen states the rule.
+_Avoid_: Duplicate (nobody has confirmed it is one), match
+
 **Donor contact**:
 The relationship with one Donor for one Event: who on the committee owns it, and when the Donor was asked, pledged, delivered and was thanked.
 _Avoid_: Thank-you, solicitation, outreach

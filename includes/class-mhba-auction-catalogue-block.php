@@ -37,22 +37,23 @@ class MHBA_Auction_Catalogue_Block extends MHBA_Auction_Page_Block {
 	}
 
 	/**
-	 * What import.js needs to know: the columns it documents and the limits.
+	 * What import.js needs to know: the columns it documents, the limits and the rule for likely duplicates.
 	 *
 	 * @return array<string, mixed>
 	 */
 	private static function import_config(): array {
 		return array(
-			'columns'  => array_values( MHBA_Auction_Item_CSV::columns() ),
-			'limits'   => sprintf(
+			'columns'    => array_values( MHBA_Auction_Item_CSV::columns() ),
+			'duplicates' => MHBA_Auction_Item_Duplicates::rule(),
+			'limits'     => sprintf(
 				/* translators: 1: number of rows, 2: a file size, like 1 MB. */
 				__( 'Up to %1$s rows or %2$s a file.', 'mhba-auction-tracker' ),
 				number_format_i18n( MHBA_Auction_Item_CSV::MAX_ROWS ),
 				size_format( MHBA_Auction_Item_CSV::MAX_BYTES )
 			),
-			'maxBytes' => MHBA_Auction_Item_CSV::MAX_BYTES,
-			'tooLarge' => MHBA_Auction_Item_CSV::too_large_message(),
-			'batch'    => MHBA_Auction_REST_Item_Import_Controller::BATCH,
+			'maxBytes'   => MHBA_Auction_Item_CSV::MAX_BYTES,
+			'tooLarge'   => MHBA_Auction_Item_CSV::too_large_message(),
+			'batch'      => MHBA_Auction_REST_Item_Import_Controller::BATCH,
 		);
 	}
 

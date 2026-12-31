@@ -164,4 +164,15 @@ class Test_MHBA_Auction_Catalogue_Block extends WP_UnitTestCase {
 			array_map( static fn( $column ) => $column['headings'][0], $columns )
 		);
 	}
+
+	public function test_managers_get_the_rule_for_likely_duplicates_in_plain_words() {
+		$this->log_in_as( MHBA_Auction_Roles::MANAGER );
+
+		$block = new WP_HTML_Tag_Processor( $this->render_on_page() );
+		$block->next_tag( 'div' );
+		$rule = json_decode( $block->get_attribute( 'data-import' ), true )['duplicates'];
+
+		$this->assertStringContainsString( 'same Donor', $rule );
+		$this->assertStringContainsString( 'at least 80% the same', $rule );
+	}
 }

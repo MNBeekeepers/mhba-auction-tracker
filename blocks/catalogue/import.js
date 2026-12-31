@@ -57,7 +57,8 @@
 	}
 
 	/**
-	 * What the file should look like, from the server's one list of columns.
+	 * What the file should look like, from the server's one list of columns,
+	 * and what counts as a likely duplicate.
 	 *
 	 * @param {Object} props
 	 * @param {Object} props.config See MHBA_Auction_Catalogue_Block::import_config().
@@ -66,7 +67,7 @@
 		return el(
 			'details',
 			{ className: 'mhba-auction-catalogue__import-layout' },
-			el( 'summary', null, __( 'What the file should look like', 'mhba-auction-tracker' ) ),
+			el( 'summary', null, __( 'What the file should look like, and what counts as a duplicate', 'mhba-auction-tracker' ) ),
 			el(
 				'p',
 				null,
@@ -81,17 +82,41 @@
 					el( 'dt', { key: headings[ 0 ] }, headings.join( __( ' or ', 'mhba-auction-tracker' ) ) ),
 					el( 'dd', { key: headings[ 0 ] + '-hint' }, hint ),
 				] )
-			)
+			),
+			el( 'h3', null, __( 'Likely duplicates', 'mhba-auction-tracker' ) ),
+			el( 'p', null, config.duplicates )
 		);
+	}
+
+	/**
+	 * What a likely duplicate matches, in words.
+	 *
+	 * @param {Object} match The row's duplicate_of: an Item's number or an earlier row's, and its description.
+	 */
+	function matchText( match ) {
+		return match.row
+			? sprintf(
+				/* translators: 1: row number in the spreadsheet, 2: that row's description. */
+				__( 'Looks like row %1$d of this file: %2$s', 'mhba-auction-tracker' ),
+				match.row,
+				match.description
+			)
+			: sprintf(
+				/* translators: 1: Item number, 2: that Item's description. */
+				__( 'Looks like Item #%1$d: %2$s', 'mhba-auction-tracker' ),
+				match.number,
+				match.description
+			);
 	}
 
 	/**
 	 * One row of the file: what will be added, or why it won't be.
 	 *
-	 * @param {Object} props
-	 * @param {Object} props.row A row of the preview.
+	 * @param {Object}   props
+	 * @param {Object}   props.row      A row of the preview.
+	 * @param {Object}   [props.choice] For a likely duplicate that can still be chosen: { chosen, disabled, onChange }.
 	 */
-	function ImportRow( { row } ) {
+	function ImportRow( { row, choice } ) {
 		const { item, problems } = row;
 		const value = Number( item.estimated_value );
 		const facts = [
@@ -117,11 +142,31 @@
 					'ul',
 					{ className: 'mhba-auction-catalogue__import-problems' },
 					problems.map( ( problem ) => el( 'li', { key: problem }, problem ) )
+				),
+			row.duplicate_of && el( 'span', { className: 'mhba-auction-catalogue__import-match' }, matchText( row.duplicate_of ) ),
+			choice &&
+				el(
+					'label',
+					{ className: 'mhba-auction-catalogue__import-anyway' },
+					el( 'input', {
+						type: 'checkbox',
+						checked: choice.chosen,
+						disabled: choice.disabled,
+						onChange: choice.onChange,
+						'aria-label': sprintf( /* translators: %d: row number in the spreadsheet. */ __( 'Import anyway: row %d', 'mhba-auction-tracker' ), row.row ),
+					} ),
+					__( 'Import anyway', 'mhba-auction-tracker' )
 				)
 		);
 	}
 
-	function RowList( { title, rows } ) {
+	/**
+	 * @param {Object}   props
+	 * @param {string}   props.title
+	 * @param {Object[]} props.rows
+	 * @param {Function} [props.choiceFor] Gives a row its choice (see ImportRow).
+	 */
+	function RowList( { title, rows, choiceFor } ) {
 		return (
 			rows.length > 0 &&
 			el(
@@ -131,7 +176,7 @@
 				el(
 					'ul',
 					{ className: 'mhba-auction-catalogue__import-rows' },
-					rows.map( ( row ) => el( ImportRow, { key: row.row, row } ) )
+					rows.map( ( row ) => el( ImportRow, { key: row.row, row, choice: choiceFor && choiceFor( row ) } ) )
 				)
 			)
 		);
@@ -144,7 +189,7 @@
 	 * @param {Object} props.result Set by add() below.
 	 */
 	function Result( { result } ) {
-		const { added, eventName, skipped, failure, unsure, left } = result;
+		const { added, eventName, skipped, duplicates, failure, unsure, left } = result;
 		return el(
 			'div',
 			{ className: 'mhba-auction-catalogue__import-result', role: failure ? 'alert' : 'status' },
@@ -165,7 +210,7 @@
 					{ className: 'mhba-auction-catalogue__error' },
 					sprintf(
 						/* translators: %s: row numbers. */
-						__( 'Rows that may or may not have been added: %s. Look for them in the list of Items before importing them again.', 'mhba-auction-tracker' ),
+						__( 'Rows that may or may not have been added: %s.', 'mhba-auction-tracker' ),
 						ranges( unsure )
 					)
 				),
@@ -175,9 +220,10 @@
 					{ className: 'mhba-auction-catalogue__error' },
 					sprintf( /* translators: %s: row numbers. */ __( 'Rows not added: %s.', 'mhba-auction-tracker' ), ranges( left ) )
 				),
-			failure && added > 0 &&
-				el( 'p', null, __( 'Importing the whole file again would add some Items twice. Take the rows already added out of the file first.', 'mhba-auction-tracker' ) ),
-			el( RowList, { title: __( 'Skipped, because of a problem', 'mhba-auction-tracker' ), rows: skipped } )
+			failure &&
+				el( 'p', null, __( 'You can import the same file again. Rows that were added will be marked as likely duplicates and skipped.', 'mhba-auction-tracker' ) ),
+			el( RowList, { title: __( 'Skipped, because of a problem', 'mhba-auction-tracker' ), rows: skipped } ),
+			el( RowList, { title: __( 'Skipped, because they look like duplicates', 'mhba-auction-tracker' ), rows: duplicates } )
 		);
 	}
 
@@ -196,6 +242,7 @@
 		const [ eventId, setEventId ] = useState( current.id );
 		const [ file, setFile ] = useState( null );
 		const [ preview, setPreview ] = useState( null );
+		const [ anyway, setAnyway ] = useState( [] ); // The row numbers of likely duplicates to import anyway.
 		const [ error, setError ] = useState( '' );
 		const [ busy, setBusy ] = useState( false );
 		const [ progress, setProgress ] = useState( null ); // { done, total } while adding.
@@ -206,6 +253,7 @@
 		// The preview is of one file for one Event: changing either starts again.
 		function startAgain() {
 			setPreview( null );
+			setAnyway( [] );
 			setError( '' );
 			setResult( null );
 		}
@@ -264,9 +312,10 @@
 		}
 
 		async function add() {
-			const rows = preview.rows.filter( ( row ) => ! row.problems.length );
+			const rows = toAdd;
 			const byNumber = new Map( rows.map( ( row ) => [ row.row, row ] ) );
-			const skipped = preview.rows.filter( ( row ) => row.problems.length );
+			const skipped = [ ...bad ];
+			const duplicates = flagged.filter( ( row ) => ! anyway.includes( row.row ) );
 			let added = 0;
 			let done = 0;
 			let failure = '';
@@ -279,10 +328,12 @@
 					const answer = await wp.apiFetch( {
 						path: CONFIRM_ROUTE,
 						method: 'POST',
-						data: { event: eventId, rows: batch.map( ( { row, item } ) => ( { row, item } ) ) },
+						data: { event: eventId, rows: batch.map( ( { row, item } ) => ( { row, item, import_anyway: anyway.includes( row ) } ) ) },
 					} );
 					added += answer.added.length;
 					answer.skipped.forEach( ( { row, problems } ) => skipped.push( { ...byNumber.get( row ), problems } ) );
+					// One the preview didn't flag: somebody added an Item like it since.
+					answer.duplicates.forEach( ( { row, duplicate_of } ) => duplicates.push( { ...byNumber.get( row ), duplicate_of } ) );
 				} catch ( err ) {
 					failure = messageOf( err );
 					if ( ! wasRefused( err ) ) {
@@ -298,6 +349,7 @@
 				added,
 				eventName: ( events.find( ( event ) => event.id === eventId ) || current ).name,
 				skipped: skipped.sort( ( a, b ) => a.row - b.row ),
+				duplicates: duplicates.sort( ( a, b ) => a.row - b.row ),
 				failure,
 				unsure,
 				left: rows.slice( done ).map( ( { row } ) => row ),
@@ -312,8 +364,20 @@
 			onAdded();
 		}
 
-		const good = preview ? preview.rows.filter( ( row ) => ! row.problems.length ) : [];
-		const bad = preview ? preview.rows.filter( ( row ) => row.problems.length ) : [];
+		const previewed = preview ? preview.rows : [];
+		const bad = previewed.filter( ( row ) => row.problems.length );
+		const flagged = previewed.filter( ( row ) => row.duplicate_of );
+		const good = previewed.filter( ( row ) => ! row.problems.length && ! row.duplicate_of );
+		const toAdd = previewed.filter( ( row ) => ! row.problems.length && ( ! row.duplicate_of || anyway.includes( row.row ) ) );
+
+		function choiceFor( { row } ) {
+			const chosen = anyway.includes( row );
+			return {
+				chosen,
+				disabled: busy,
+				onChange: () => setAnyway( chosen ? anyway.filter( ( number ) => number !== row ) : [ ...anyway, row ] ),
+			};
+		}
 
 		return el(
 			'section',
@@ -391,19 +455,34 @@
 								rows: bad,
 							} ),
 							el( RowList, {
+								title: sprintf(
+									/* translators: %d: number of rows. */
+									_n(
+										'%d row looks like a duplicate and will be skipped, unless you choose to import it anyway',
+										'%d rows look like duplicates and will be skipped, unless you choose to import them anyway',
+										flagged.length,
+										'mhba-auction-tracker'
+									),
+									flagged.length
+								),
+								rows: flagged,
+								choiceFor,
+							} ),
+							el( RowList, {
 								title: sprintf( /* translators: %d: number of Items. */ _n( '%d Item to add', '%d Items to add', good.length, 'mhba-auction-tracker' ), good.length ),
 								rows: good,
 							} ),
-							good.length === 0 && el( 'p', null, __( 'No row can be added. Correct the file and check it again.', 'mhba-auction-tracker' ) ),
+							good.length + flagged.length === 0 && el( 'p', null, __( 'No row can be added. Correct the file and check it again.', 'mhba-auction-tracker' ) ),
+							flagged.length > 0 && toAdd.length === 0 && el( 'p', null, __( 'There’s nothing else in this file to add.', 'mhba-auction-tracker' ) ),
 							el(
 								'div',
 								{ className: 'mhba-auction-catalogue__import-actions' },
 								el( 'button', { type: 'button', disabled: busy, onClick: startAgain }, __( 'Cancel', 'mhba-auction-tracker' ) ),
-								good.length > 0 &&
+								toAdd.length > 0 &&
 									el(
 										'button',
 										{ type: 'button', className: 'mhba-auction-catalogue__import-add', disabled: busy, onClick: add },
-										sprintf( /* translators: %d: number of Items. */ _n( 'Add %d Item', 'Add %d Items', good.length, 'mhba-auction-tracker' ), good.length )
+										sprintf( /* translators: %d: number of Items. */ _n( 'Add %d Item', 'Add %d Items', toAdd.length, 'mhba-auction-tracker' ), toAdd.length )
 									)
 							),
 							progress &&

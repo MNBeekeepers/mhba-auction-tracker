@@ -32,6 +32,7 @@ require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-donors-admin.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-items.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-item-intake.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-item-csv.php';
+require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-item-duplicates.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-rest-item-import-controller.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-items-admin.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-packages.php';
