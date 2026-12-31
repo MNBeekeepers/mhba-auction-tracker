@@ -74,13 +74,14 @@ async function ensurePorts( { folder, isMain, otherFolders, isBusy } ) {
  * The folder's local site URL, as wp-env itself works it out: .wp-env.json, then the
  * override, then WP_ENV_PORT.
  *
- * @param {string} folder The folder wp-env runs in.
+ * @param {string} folder      The folder wp-env runs in.
+ * @param {string} environment 'development', or 'tests' for the tests site.
  * @return {Promise<string>} The site URL, e.g. http://localhost:8890.
  */
-async function siteUrl( folder ) {
+async function siteUrl( folder, environment = 'development' ) {
 	const { loadConfig } = require( '@wordpress/env/lib/config' );
 	const config = await loadConfig( folder );
-	return config.env.development.config.WP_SITEURL;
+	return config.env[ environment ].config.WP_SITEURL;
 }
 
 /**

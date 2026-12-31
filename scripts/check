@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The repo's check: shell scripts lint (shellcheck), CHANGELOG.md headings, then PHP and JS lint
-# (npm run lint), then the port-setup tests (npm run test:js) and the PHPUnit suite (npm run test), on this folder's wp-env, started if it
-# isn't running. Runs every part even when one fails, so one run shows every problem.
+# (npm run lint), then the port-setup tests (npm run test:js), the PHPUnit suite (npm run test) and the
+# browser tests (npm run test:browser), on this folder's wp-env, started if it isn't running.
+# Runs every part even when one fails, so one run shows every problem.
 #   bash scripts/check    (or npm run check)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -31,6 +32,7 @@ bash bin/lint-changelog.sh || fail=1
 npm run lint || fail=1
 npm run test:js || fail=1
 npm run test || fail=1
+npm run test:browser || fail=1
 
 if [ "$fail" -ne 0 ]; then
 	echo "check: failed (above)." >&2

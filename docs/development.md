@@ -20,10 +20,12 @@ Q is MHBA's Vice President and runs the website. He is a data/analytics consulta
   - `npm run wp -- <wp-cli args>` — WP-CLI in the dev container. Add `--user=admin` when saving posts with terms
   - `npm run seed` — fake demo data for a ticket's demo (Current Event, Donors, Items, `/auction/` pages), a site menu with the Auction link, and the users `demo-manager`, `demo-volunteer` and `demo-member` (password `password`); safe to rerun. Extend `bin/seed-demo.php` when a ticket needs more
   - `npm run test` — the PHPUnit suite (`tests/test-*.php`, WordPress's own test library) in the tests container. Starts wp-env if needed and prints only PHPUnit's output, so read it whole. Pass PHPUnit args after `--`, e.g. `npm run test -- --filter current_event`; a filter that matches nothing fails
+  - `npm run test:browser` — the catalogue's main flows clicked through in headless Chrome (`tests/browser/`), on the tests site. Run one with `-- --test-name-pattern=<words>`. Needs Playwright's Chromium once: `npx playwright-core install chromium`. Never run it beside `npm run test`: they share the tests site's database
+  - `npm run env:reset` — put the local site back to fresh demo data; anything added there by hand is lost
   - `npm run test:mutate -- <file> '<sed expr>' --filter <test>` — prove a test can go red (see `bin/mutate.sh`)
   - `npm run lint` — WordPress Coding Standards (`phpcs.xml.dist`); `npm run lint:fix` fixes what it can
   - `npm run test:js` — Node tests for the dev scripts (`tests/js/*.test.cjs`)
-  - `npm run check` — the repo's check, [`scripts/check`](../scripts/check): shellcheck, lint, then test:js and test
+  - `npm run check` — the repo's check, [`scripts/check`](../scripts/check): shellcheck, lint, then the tests, browser ones last:js and test
   - `npm run composer -- install` — install the PHPUnit and PHPCS dev dependencies into `vendor/` (once, or after `composer.json` changes)
   - `npm run build:zip` — release zip in `build/`, built from committed files only (see `.gitattributes`)
   - `npm run browse -- <path> [--width=360] [--user=<login>] [--steps=<demo.cjs>]` — open a local page in headless Chrome, logged in, and list console errors, failed requests and sideways scroll; `--steps` clicks through a demo (see `bin/browse.cjs`). Use it to check a screen and before handing Q a demo
