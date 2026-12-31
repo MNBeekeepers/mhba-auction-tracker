@@ -21,7 +21,7 @@ class MHBA_Auction_Donors_Block extends MHBA_Auction_Page_Block {
 		return __( 'Please log in to see the Auction Donors.', 'mhba-auction-tracker' );
 	}
 
-	protected static function render_for_manager(): string {
+	protected static function render_screen(): string {
 		// Donors carry over between Events; the Current Event only sets which Item counts show.
 		$event   = MHBA_Auction_Events::current();
 		$showing = $event

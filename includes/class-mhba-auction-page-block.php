@@ -102,7 +102,7 @@ abstract class MHBA_Auction_Page_Block {
 		if ( static::SCRIPT ) {
 			wp_enqueue_script( static::SCRIPT );
 		}
-		return static::render_for_manager();
+		return static::render_screen();
 	}
 
 	/**
@@ -113,7 +113,7 @@ abstract class MHBA_Auction_Page_Block {
 	/**
 	 * The screen's starting HTML for a user with the capability; view.js takes over.
 	 */
-	abstract protected static function render_for_manager(): string;
+	abstract protected static function render_screen(): string;
 
 	/**
 	 * Registers the screen's script. Enqueued by render(), only for users with

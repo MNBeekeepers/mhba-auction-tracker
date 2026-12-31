@@ -57,7 +57,7 @@ class MHBA_Auction_Catalogue_Block extends MHBA_Auction_Page_Block {
 		return __( 'Please log in to see the Auction catalogue.', 'mhba-auction-tracker' );
 	}
 
-	protected static function render_for_manager(): string {
+	protected static function render_screen(): string {
 		// With no Current Event the screen still loads, so a manager can add or choose one.
 		$event   = MHBA_Auction_Events::current();
 		$name    = $event ? MHBA_Auction_Events::plain_name( $event ) : '';

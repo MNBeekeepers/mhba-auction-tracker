@@ -53,7 +53,7 @@ class MHBA_Auction_Home_Block extends MHBA_Auction_Page_Block {
 		return __( 'Please log in to see the Auction pages.', 'mhba-auction-tracker' );
 	}
 
-	protected static function render_for_manager(): string {
+	protected static function render_screen(): string {
 		$links = '';
 		foreach ( self::areas() as $area ) {
 			if ( current_user_can( $area['capability'] ) ) {
