@@ -27,21 +27,8 @@ class MHBA_Auction_Catalogue_Block extends MHBA_Auction_Page_Block {
 	 * Registers import.js and packages.js too; they load with view.js, so for managers only.
 	 */
 	public static function register_script(): void {
-		$parts = array(
-			'import'   => self::IMPORT_SCRIPT,
-			'packages' => self::PACKAGES_SCRIPT,
-		);
-		foreach ( $parts as $file => $handle ) {
-			$asset = require MHBA_AUCTION_DIR . 'blocks/' . self::AREA . '/' . $file . '.asset.php';
-			wp_register_script(
-				$handle,
-				plugins_url( 'blocks/' . self::AREA . '/' . $file . '.js', MHBA_AUCTION_FILE ),
-				$asset['dependencies'],
-				$asset['version'],
-				array( 'in_footer' => true )
-			);
-			wp_set_script_translations( $handle, 'mhba-auction-tracker' );
-		}
+		self::register_script_file( self::IMPORT_SCRIPT, 'import' );
+		self::register_script_file( self::PACKAGES_SCRIPT, 'packages' );
 		parent::register_script();
 	}
 

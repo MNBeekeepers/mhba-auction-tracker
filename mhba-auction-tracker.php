@@ -18,6 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 define( 'MHBA_AUCTION_FILE', __FILE__ );
 define( 'MHBA_AUCTION_DIR', plugin_dir_path( __FILE__ ) );
+define( 'MHBA_AUCTION_VERSION', get_file_data( __FILE__, array( 'Version' => 'Version' ) )['Version'] ); // From the header above, its one home.
 
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-capabilities.php';
 require_once MHBA_AUCTION_DIR . 'includes/class-mhba-auction-roles.php';

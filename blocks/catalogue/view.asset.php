@@ -9,5 +9,4 @@
 
 return array(
 	'dependencies' => array( 'mhba-auction-catalogue-import', 'mhba-auction-catalogue-packages', 'wp-api-fetch', 'wp-element', 'wp-html-entities', 'wp-i18n', 'wp-url' ),
-	'version'      => '0.3.0',
 );

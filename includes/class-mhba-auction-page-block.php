@@ -34,6 +34,22 @@ abstract class MHBA_Auction_Page_Block {
 	public static function init(): void {
 		add_action( 'init', array( static::class, 'register' ) );
 		add_filter( 'wp_headers', array( static::class, 'never_cache_the_page' ) );
+		add_filter( 'block_type_metadata', array( static::class, 'version_as_the_plugin' ) );
+	}
+
+	/**
+	 * Gives what block.json lists (the styles and the editor script) the
+	 * plugin's version, so browsers fetch the new files after an update.
+	 * Without one, core puts WordPress's own version on the styles.
+	 *
+	 * @param array<string, mixed> $metadata A block.json, read by core.
+	 * @return array<string, mixed>
+	 */
+	public static function version_as_the_plugin( $metadata ) {
+		if ( static::NAME === ( $metadata['name'] ?? '' ) ) {
+			$metadata['version'] = MHBA_AUCTION_VERSION;
+		}
+		return $metadata;
 	}
 
 	/**
@@ -100,20 +116,31 @@ abstract class MHBA_Auction_Page_Block {
 	abstract protected static function render_for_manager(): string;
 
 	/**
-	 * Registers the screen's script with the WordPress scripts it uses, listed
-	 * by hand in view.asset.php (no build step). Enqueued by render() for
-	 * managers only. wp-api-fetch sends the REST nonce on every request.
+	 * Registers the screen's script. Enqueued by render(), only for users with
+	 * the capability. wp-api-fetch sends the REST nonce on every request.
 	 */
 	public static function register_script(): void {
-		$asset = require MHBA_AUCTION_DIR . 'blocks/' . static::AREA . '/view.asset.php';
+		static::register_script_file( static::SCRIPT, 'view' );
+	}
+
+	/**
+	 * Registers one of the area's scripts, with the plugin's version and the
+	 * scripts it uses, listed by hand in its .asset.php (no build step).
+	 *
+	 * @param string $handle Script handle.
+	 * @param string $file   File name in the block's folder, without .js.
+	 */
+	protected static function register_script_file( string $handle, string $file ): void {
+		$path  = 'blocks/' . static::AREA . '/' . $file;
+		$asset = require MHBA_AUCTION_DIR . $path . '.asset.php';
 		wp_register_script(
-			static::SCRIPT,
-			plugins_url( 'blocks/' . static::AREA . '/view.js', MHBA_AUCTION_FILE ),
+			$handle,
+			plugins_url( $path . '.js', MHBA_AUCTION_FILE ),
 			$asset['dependencies'],
-			$asset['version'],
+			MHBA_AUCTION_VERSION,
 			array( 'in_footer' => true )
 		);
-		wp_set_script_translations( static::SCRIPT, 'mhba-auction-tracker' );
+		wp_set_script_translations( $handle, 'mhba-auction-tracker' );
 	}
 
 	/**
