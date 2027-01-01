@@ -1,6 +1,6 @@
 # Built from dev-workflow's CI template: the fixed part is the template's, unchanged.
-# The gate job runs scripts/check: lint and the PHPUnit suite on wp-env (WordPress 7.0 / PHP 8.4
-# in Docker). The repo is public, so no job is skipped.
+# The gate job runs scripts/check: lint, the PHPUnit suite and the browser tests on wp-env
+# (WordPress 7.0 / PHP 8.4 in Docker). The repo is public, so no job is skipped.
 name: CI
 
 permissions:
